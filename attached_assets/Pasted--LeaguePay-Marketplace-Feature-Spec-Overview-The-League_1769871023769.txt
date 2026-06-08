@@ -1,0 +1,1007 @@
+# LeaguePay Marketplace Feature Spec
+
+## Overview
+
+The LeaguePay Marketplace transforms the platform from a simple payment tool into a **fantasy league discovery and transaction hub**. This solves a massive fragmentation problem - currently users hunting for leagues are scattered across Reddit, Twitter, Discord, and Facebook groups with no central, trusted source.
+
+**Core Value Prop:** Commissioners come for payments → List open spots on marketplace → New users find leagues → Those users become commissioners → Repeat
+
+-----
+
+## Feature Set
+
+### 1. Reddit One-Click Posting
+
+Generate formatted Reddit posts and open Reddit with pre-filled content for easy posting.
+
+#### For New Leagues
+
+Commissioner clicks “Promote on Reddit” and gets auto-generated post:
+
+```markdown
+🏈 [RECRUITING] Dynasty Superflex | $100 | 12-Team | Sleeper
+
+**League Details**
+• Platform: Sleeper
+• Format: Dynasty Superflex, PPR, TEP
+• Teams: 12 (4 spots remaining)
+• Buy-in: $100/year (2 years upfront required)
+• Payouts: 1st: $800 | 2nd: $250 | 3rd: $100 | Weekly High: $10
+
+**Bylaws Highlights**
+• Rookie draft: 4 rounds, slow draft (8hr clock)
+• Trading: Open year-round, picks tradeable 3 years out
+• Taxi squad: 5 spots, 2nd year players eligible
+• IR: 3 spots
+
+**Payout secured via LeaguePay** 💰
+[Join & Pay Here](https://leaguepay.gg/join/abc123)
+
+Draft date: March 15, 2026
+```
+
+#### For Orphan Teams
+
+```markdown
+🏈 [ORPHAN] $75 Dynasty SF | Competitive Rebuilder | Sleeper
+
+**Team Overview**
+Taking over a team with solid young core + future picks.
+
+**Notable Players**
+• QB: CJ Stroud, Drake Maye
+• RB: Bijan Robinson, Jonathon Brooks
+• WR: Malik Nabers, Quentin Johnston, Rome Odunze
+• TE: Dalton Kincaid
+
+**Draft Capital**
+• 2026: 1st (own), 2nd (own), 3rd (own)
+• 2027: 1st (own), 1st (from Team 4), 2nd (own)
+• 2028: 1st (own), 2nd (own)
+
+**League Info**
+• 12-team SF, PPR, TEP
+• $75/year (current year paid, 2026 due)
+• Competitive league, 3rd year running
+
+**Claim this team:** [View Full Roster & Pay](https://leaguepay.gg/orphan/xyz789)
+```
+
+#### Technical Implementation
+
+**Option A: Copy-to-Clipboard (MVP)**
+
+```typescript
+// Generate markdown, user pastes into Reddit
+function generateRedditPost(listing: MarketplaceListing): string {
+  const league = listing.league;
+  const formatTags = [
+    league.isSuperflex ? 'SF' : '1QB',
+    league.pprType === 'full' ? 'PPR' : league.pprType === 'half' ? 'Half PPR' : 'Standard',
+    league.isTEP ? 'TEP' : null,
+  ].filter(Boolean).join(' | ');
+
+  return `
+🏈 [${getListingTypeLabel(listing.type)}] ${listing.title}
+
+**League Details**
+• Platform: ${league.platform}
+• Format: ${league.format} ${formatTags}
+• Teams: ${league.teamCount} (${listing.spotsAvailable} spots remaining)
+• Buy-in: $${listing.buyIn}/year
+• Payouts: ${formatPayoutStructure(league.payoutStructure)}
+
+**Bylaws Highlights**
+${formatBylawsBullets(league.bylaws)}
+
+**Payout secured via LeaguePay** 💰
+[Join & Pay Here](https://leaguepay.gg/join/${listing.id})
+
+${league.draftDate ? `Draft date: ${formatDate(league.draftDate)}` : ''}
+  `.trim();
+}
+
+// Button opens Reddit with pre-filled text
+function openRedditPost(listing: MarketplaceListing, subreddit: string = 'findaleague') {
+  const postText = generateRedditPost(listing);
+  const redditUrl = `https://www.reddit.com/r/${subreddit}/submit?selftext=true&text=${encodeURIComponent(postText)}`;
+  window.open(redditUrl, '_blank');
+}
+```
+
+**Option B: Reddit API Integration (Phase 2)**
+
+- OAuth with Reddit
+- Post directly to subreddits from LeaguePay
+- Track post performance and clicks
+- Auto-update posts when spots fill
+- Analytics on which subreddits convert best
+
+#### Supported Subreddits
+
+- r/findaleague (100K+ members - primary target)
+- r/DynastyFF (dynasty-specific)
+- r/fantasyfootball (general)
+- r/Fantasy_Football
+- r/fantasybball (NBA)
+- r/fantasybaseball (MLB)
+
+-----
+
+### 2. Orphan Team Showcase Page
+
+Public page that pulls live roster data from Sleeper API to show exactly what team a new owner would be getting.
+
+**URL Structure:** `leaguepay.gg/orphan/{listingId}`
+
+#### Page Layout
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ORPHAN TEAM AVAILABLE                                      │
+│  League: Dynasty Bros 2025                                  │
+│  Buy-in: $75/year | Claim Fee: $75 (1 year dues)           │
+│                                                             │
+│  [CLAIM THIS TEAM - $75]                                   │
+└─────────────────────────────────────────────────────────────┘
+
+ROSTER (pulled live from Sleeper API)
+
+QB                              RB
+┌────────────────────────┐     ┌────────────────────────┐
+│ CJ Stroud - HOU        │     │ Bijan Robinson - ATL   │
+│ Drake Maye - NE        │     │ Jonathon Brooks - CAR  │
+│ Bo Nix - DEN           │     │ Ray Davis - BUF        │
+└────────────────────────┘     └────────────────────────┘
+
+WR                              TE
+┌────────────────────────┐     ┌────────────────────────┐
+│ Malik Nabers - NYG     │     │ Dalton Kincaid - BUF   │
+│ Quentin Johnston - LAC │     │ Sam LaPorta - DET      │
+│ Rome Odunze - CHI      │     └────────────────────────┘
+│ Jaxon Smith-Njigba     │
+└────────────────────────┘
+
+DRAFT PICKS
+┌─────────────────────────────────────────────────────────────┐
+│ 2026: 🟢 1.xx  🟢 2.xx  🟢 3.xx                             │
+│ 2027: 🟢 1.xx  🟢 1.xx (from Team 4)  🟢 2.xx              │
+│ 2028: 🟢 1.xx  🟢 2.xx                                      │
+│                                                             │
+│ 🔴 = traded away  🟢 = own                                 │
+└─────────────────────────────────────────────────────────────┘
+
+LEAGUE SETTINGS
+• 12-team | Superflex | PPR | TEP
+• Roster: 1QB/2RB/3WR/1TE/2FLX/1SF
+• Taxi: 5 spots | IR: 3 spots
+• Trading: Year-round, 3 years out
+
+[VIEW FULL BYLAWS]
+
+COMMISSIONER NOTES
+"Solid rebuilding team. Previous owner had to step away
+due to work. Team finished 8th last year but has a ton
+of draft capital. Looking for active owner."
+
+LEAGUE HISTORY
+• 2024: 8th place (5-9 record)
+• 2023: 4th place (8-6 record)
+
+[CLAIM THIS TEAM - $75]
+```
+
+#### Data Sources (Sleeper API)
+
+```typescript
+// Fetch all data needed for orphan showcase
+async function getOrphanTeamData(leagueId: string, rosterId: number) {
+  const [league, rosters, users, tradedPicks] = await Promise.all([
+    sleeperApi.getLeague(leagueId),
+    sleeperApi.getRosters(leagueId),
+    sleeperApi.getUsers(leagueId),
+    sleeperApi.getTradedPicks(leagueId),
+  ]);
+
+  const roster = rosters.find(r => r.roster_id === rosterId);
+  
+  // Get player details for the roster
+  const playerIds = [
+    ...roster.players,
+    ...roster.taxi || [],
+    ...roster.reserve || [],
+  ];
+  
+  // Sleeper provides a static player database
+  const players = await getPlayersFromIds(playerIds);
+  
+  // Calculate draft pick ownership
+  const picks = calculatePickOwnership(rosterId, tradedPicks, league.season);
+  
+  return {
+    league,
+    roster,
+    players,
+    picks,
+    settings: league.settings,
+    scoringSettings: league.scoring_settings,
+  };
+}
+
+// Sleeper traded_picks endpoint response shape
+interface TradedPick {
+  season: string;      // "2026"
+  round: number;       // 1, 2, 3, etc.
+  roster_id: number;   // Original owner
+  owner_id: number;    // Current owner after trade
+  previous_owner_id: number;
+}
+```
+
+-----
+
+### 3. LeaguePay Marketplace (Browse/Discovery)
+
+Central hub for finding leagues and teams.
+
+**URL Structure:** `leaguepay.gg/marketplace`
+
+#### Main Browse Page
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  FIND A LEAGUE                                              │
+│                                                             │
+│  [Open Leagues]  [Orphan Teams]  [Sell My Spot]            │
+│                                                             │
+│  Filters:                                                  │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Sport:     [NFL ▼]  [NBA]  [MLB]  [All]            │   │
+│  │ Format:    [Dynasty ▼]  [Redraft]  [Best Ball]     │   │
+│  │ Buy-in:    [$0-50]  [$51-100]  [$101-250]  [$250+] │   │
+│  │ Superflex: [Yes]  [No]  [Any]                      │   │
+│  │ TEP:       [Yes]  [No]  [Any]                      │   │
+│  │ PPR:       [Full]  [Half]  [Standard]  [Any]       │   │
+│  │ Platform:  [Sleeper]  [ESPN]  [Yahoo]  [Any]       │   │
+│  │ Spots:     [New League]  [1-2 spots]  [Orphan]     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Sort by: [Newest]  [Draft Date]  [Buy-in: Low→High]       │
+└─────────────────────────────────────────────────────────────┘
+
+RESULTS (24 leagues)
+
+┌─────────────────────────────────────────────────────────────┐
+│ 🏈 Dynasty Superflex Startup              NEW LEAGUE       │
+│    $100/yr | 12-team | 8 spots left | Draft: Mar 15       │
+│    SF | PPR | TEP | Sleeper                                │
+│    [View Details]                          [Join - $200]   │
+├─────────────────────────────────────────────────────────────┤
+│ 🏈 Competitive Dynasty - Orphan Team      ORPHAN           │
+│    $75/yr | 12-team | Rebuilder w/ picks                  │
+│    SF | PPR | Sleeper                                      │
+│    ⭐ Team includes: CJ Stroud, Bijan Robinson, 2 '27 1sts │
+│    [View Team]                             [Claim - $75]   │
+├─────────────────────────────────────────────────────────────┤
+│ 🏈 Redraft League 2026                    3 SPOTS          │
+│    $50/yr | 10-team | Drafts August                       │
+│    1QB | Half PPR | ESPN                                   │
+│    [View Details]                           [Join - $50]   │
+├─────────────────────────────────────────────────────────────┤
+│ 🏈 Premium Dynasty - Contender For Sale   TEAM SALE        │
+│    $150/yr | 12-team | Asking: $400                       │
+│    SF | PPR | Sleeper                                      │
+│    ⭐ Team includes: Ja'Marr Chase, Amon-Ra, 2024 Champ   │
+│    [View Team]                            [Buy - $400]     │
+└─────────────────────────────────────────────────────────────┘
+
+[Load More]
+```
+
+#### Listing Detail Page
+
+**URL:** `leaguepay.gg/marketplace/{listingId}`
+
+Shows full league details, bylaws, payout structure, and join button.
+
+-----
+
+### 4. Honorable Exit / Sell Your Spot
+
+Allow owners to leave leagues responsibly by transferring their team to a vetted replacement.
+
+#### Seller Flow
+
+**URL:** `leaguepay.gg/leagues/{leagueId}/sell-spot`
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  SELL YOUR SPOT                                             │
+│                                                             │
+│  You're listing your team in "Dynasty Bros 2025" for       │
+│  transfer to a new owner.                                  │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Asking price: $[____]                               │   │
+│  │                                                     │   │
+│  │ Suggested pricing:                                  │   │
+│  │ • Minimum (1 year dues): $75                       │   │
+│  │ • Rebuilding team: $75 - $150                      │   │
+│  │ • Competitive team: $150 - $300                    │   │
+│  │ • Contender/stacked: $300 - $500+                  │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  What happens when you sell:                               │
+│  1. Your team gets listed on the LeaguePay marketplace    │
+│  2. Interested buyer pays the asking price + 5% fee       │
+│  3. Commissioner approves the transfer                    │
+│  4. You receive full payment in your LeaguePay wallet     │
+│  5. Buyer gets Sleeper invite link                        │
+│  6. Roster ownership transfers                            │
+│  7. Withdraw anytime (1% standard, 2.5% instant)          │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Message to potential buyers (optional):             │   │
+│  │ ┌─────────────────────────────────────────────────┐ │   │
+│  │ │ Taking a break from fantasy due to work.        │ │   │
+│  │ │ Team is competitive and I'd love to see it     │ │   │
+│  │ │ go to an active owner who will compete.        │ │   │
+│  │ └─────────────────────────────────────────────────┘ │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [ ] I understand this listing is public                   │
+│  [ ] I confirm I want to leave this league                 │
+│                                                             │
+│  [LIST MY TEAM FOR SALE]                                   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+#### Commissioner Approval Flow
+
+When a buyer pays for a team:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🔔 TEAM TRANSFER REQUEST                                   │
+│                                                             │
+│  Mike wants to sell his team to @NewOwner                  │
+│                                                             │
+│  Asking price: $150                                        │
+│  Buyer paid: $157.50 (includes 5% platform fee)            │
+│  Seller receives: $150 (in LeaguePay wallet)               │
+│                                                             │
+│  Buyer info:                                               │
+│  • Username: NewOwner                                      │
+│  • Email: newowner@email.com                               │
+│  • LeaguePay member since: Jan 2025                        │
+│  • Other leagues: 3 active                                 │
+│                                                             │
+│  [Approve Transfer]              [Deny & Refund Buyer]     │
+│                                                             │
+│  Note: Approving will release payment to seller and        │
+│  send Sleeper invite to buyer.                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+#### Post-Approval Actions
+
+```
+On commissioner approval:
+├── Credit full asking price to seller's LeaguePay wallet
+├── Generate/send Sleeper league invite to buyer
+├── Update roster ownership in LeaguePay
+├── Send confirmation emails to all parties
+├── Close the marketplace listing
+└── Log transaction for records
+```
+
+-----
+
+### 5. Invite Link Flow
+
+The complete flow from marketplace discovery to league membership.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    USER JOURNEY                             │
+└─────────────────────────────────────────────────────────────┘
+
+User finds listing (marketplace or Reddit)
+                    │
+                    ▼
+        Views league/team details
+                    │
+                    ▼
+         Clicks "Join" or "Claim"
+                    │
+                    ▼
+      Creates LeaguePay account (if needed)
+                    │
+                    ▼
+           Stripe payment flow
+                    │
+                    ▼
+         Payment confirmed ────────────────────┐
+                    │                          │
+                    ▼                          ▼
+    ┌───────────────────────────┐   ┌─────────────────────┐
+    │  OPEN LEAGUE / NEW SPOTS  │   │  ORPHAN / TEAM SALE │
+    │  (Auto-approve)           │   │  (Needs approval)   │
+    └───────────────────────────┘   └─────────────────────┘
+                    │                          │
+                    │                          ▼
+                    │              Commissioner notified
+                    │                          │
+                    │                          ▼
+                    │              Commissioner approves
+                    │                          │
+                    ▼                          ▼
+              ┌─────────────────────────────────────┐
+              │         TRANSFER COMPLETE           │
+              │                                     │
+              │  • Sleeper invite sent to buyer    │
+              │  • Payment released (if team sale) │
+              │  • LeaguePay membership updated    │
+              │  • Listing marked as filled        │
+              │  • Welcome email sent              │
+              └─────────────────────────────────────┘
+```
+
+#### Email Templates
+
+**To New Member (after payment/approval):**
+
+```
+Subject: Welcome to Dynasty Bros 2025! 🏈
+
+Hey {name},
+
+You're officially in! Here's what happens next:
+
+1. Join on Sleeper: [Click here to join]
+2. Review the bylaws: [Link]
+3. Meet your leaguemates in the group chat
+
+Your payment of $75 has been processed and secured via LeaguePay.
+
+League details:
+• Draft date: March 15, 2026
+• Commissioner: @CommishName
+• League chat: Sleeper app
+
+Questions? Reply to this email or reach out to your commissioner.
+
+Good luck this season!
+- LeaguePay
+```
+
+**To Commissioner (new member joined):**
+
+```
+Subject: New member joined Dynasty Bros 2025
+
+{NewMember} just paid and joined your league.
+
+• Spot filled: 9 of 12
+• Payment: $75 (secured)
+• Remaining spots: 3
+
+Sleeper invite has been sent automatically.
+
+[View League Dashboard]
+```
+
+-----
+
+## Database Schema
+
+```prisma
+// ===========================================
+// MARKETPLACE MODELS
+// ===========================================
+
+model MarketplaceListing {
+  id              String        @id @default(cuid())
+  type            ListingType
+  status          ListingStatus @default(ACTIVE)
+  
+  // League reference
+  leagueId        String
+  league          League        @relation(fields: [leagueId], references: [id])
+  
+  // For orphan/team sale - specific roster
+  rosterId        Int?
+  
+  // Pricing
+  price           Int           // Price to join/claim in cents
+  
+  // Listing content
+  title           String
+  description     String?       @db.Text
+  spotsAvailable  Int           @default(1)
+  
+  // Denormalized filters for fast marketplace queries
+  sport           String        // nfl, nba, mlb
+  format          String        // dynasty, redraft, bestball
+  buyIn           Int           // Annual buy-in for filtering
+  teamCount       Int           // Total teams in league
+  isSuperflex     Boolean       @default(false)
+  isTEP           Boolean       @default(false)
+  pprType         String?       // full, half, standard
+  platform        String        @default("sleeper") // sleeper, espn, yahoo
+  draftDate       DateTime?
+  
+  // For team sales - seller info
+  sellerId        String?
+  seller          User?         @relation("TeamSeller", fields: [sellerId], references: [id])
+  sellerMessage   String?       @db.Text
+  
+  // Visibility & promotion
+  isFeatured      Boolean       @default(false)
+  featuredUntil   DateTime?
+  
+  // Timestamps
+  expiresAt       DateTime?
+  filledAt        DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+  // Relations
+  claims          ListingClaim[]
+  redditPosts     RedditPost[]
+  
+  @@index([status, sport, format])
+  @@index([status, buyIn])
+  @@index([status, createdAt])
+}
+
+enum ListingType {
+  NEW_LEAGUE      // Brand new league recruiting members
+  OPEN_SPOTS      // Existing league with openings
+  ORPHAN          // Team needs new owner (commissioner posted)
+  TEAM_SALE       // Owner selling their own spot
+}
+
+enum ListingStatus {
+  ACTIVE          // Visible and accepting claims
+  FILLED          // All spots taken
+  EXPIRED         // Past expiration date
+  CANCELLED       // Manually cancelled by poster
+}
+
+model ListingClaim {
+  id              String      @id @default(cuid())
+  
+  // References
+  listingId       String
+  listing         MarketplaceListing @relation(fields: [listingId], references: [id])
+  userId          String
+  user            User        @relation(fields: [userId], references: [id])
+  
+  // Status tracking
+  status          ClaimStatus @default(PENDING_PAYMENT)
+  
+  // Payment info
+  amount          Int         // Amount paid in cents
+  stripePaymentId String?
+  paidAt          DateTime?
+  
+  // Approval (for team sales/orphans requiring commissioner approval)
+  requiresApproval Boolean    @default(false)
+  approvedAt      DateTime?
+  approvedById    String?
+  approvedBy      User?       @relation("ClaimApprover", fields: [approvedById], references: [id])
+  deniedAt        DateTime?
+  denialReason    String?
+  
+  // Payout to seller (for team sales)
+  sellerPayoutId  String?     // Stripe transfer ID
+  sellerPaidAt    DateTime?
+  
+  // Invite tracking
+  inviteSentAt    DateTime?
+  inviteAcceptedAt DateTime?
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  
+  @@unique([listingId, userId]) // One claim per user per listing
+}
+
+enum ClaimStatus {
+  PENDING_PAYMENT       // User started checkout but hasn't paid
+  PAID_PENDING_APPROVAL // Paid, waiting for commissioner approval
+  APPROVED              // Approved, invite sent
+  REJECTED              // Commissioner denied, refund issued
+  REFUNDED              // Payment refunded for other reason
+  COMPLETED             // User accepted invite, fully onboarded
+}
+
+// Track Reddit posts for analytics and potential auto-updates
+model RedditPost {
+  id              String      @id @default(cuid())
+  
+  listingId       String
+  listing         MarketplaceListing @relation(fields: [listingId], references: [id])
+  
+  subreddit       String      // findaleague, DynastyFF, etc.
+  postId          String?     // Reddit post ID if captured
+  postUrl         String?     // Full URL to post
+  postTitle       String?
+  
+  // For Reddit API integration (Phase 2)
+  postedViaApi    Boolean     @default(false)
+  lastUpdatedAt   DateTime?   // When we last updated the post
+  
+  createdAt       DateTime    @default(now())
+}
+
+// ===========================================
+// ADDITIONS TO EXISTING MODELS
+// ===========================================
+
+// Add to User model
+model User {
+  // ... existing fields ...
+  
+  // Marketplace relations
+  teamSaleListings  MarketplaceListing[] @relation("TeamSeller")
+  listingClaims     ListingClaim[]
+  approvedClaims    ListingClaim[]       @relation("ClaimApprover")
+  
+  // Reputation (Phase 2)
+  sellerRating      Float?
+  sellerReviewCount Int                  @default(0)
+}
+
+// Add to League model
+model League {
+  // ... existing fields ...
+  
+  // Marketplace
+  listings          MarketplaceListing[]
+  
+  // Bylaws storage for marketplace display
+  bylaws            Json?               // Structured bylaws object
+  bylawsText        String?  @db.Text   // Free-form bylaws text
+}
+```
+
+-----
+
+## API Routes
+
+### Marketplace Browse
+
+```typescript
+// GET /api/marketplace
+// Browse all active listings with filters
+
+interface MarketplaceFilters {
+  type?: ListingType | ListingType[];
+  sport?: string;
+  format?: string;
+  buyInMin?: number;
+  buyInMax?: number;
+  isSuperflex?: boolean;
+  isTEP?: boolean;
+  pprType?: string;
+  platform?: string;
+  hasOpenSpots?: boolean;
+  sort?: 'newest' | 'draftDate' | 'buyInAsc' | 'buyInDesc';
+  page?: number;
+  limit?: number;
+}
+
+// Response includes listing + basic league info
+interface MarketplaceListingResponse {
+  id: string;
+  type: ListingType;
+  title: string;
+  description: string;
+  price: number;
+  spotsAvailable: number;
+  sport: string;
+  format: string;
+  buyIn: number;
+  teamCount: number;
+  isSuperflex: boolean;
+  isTEP: boolean;
+  pprType: string;
+  platform: string;
+  draftDate: string | null;
+  isFeatured: boolean;
+  createdAt: string;
+  league: {
+    id: string;
+    name: string;
+    payoutStructure: object;
+  };
+  // For orphan/team sale listings
+  rosterPreview?: {
+    notablePlayers: string[];
+    draftPickSummary: string;
+  };
+}
+```
+
+### Listing Management
+
+```typescript
+// POST /api/marketplace/listings
+// Create new listing (commissioner or team owner)
+
+// GET /api/marketplace/listings/:id
+// Get full listing details including roster for orphans
+
+// PATCH /api/marketplace/listings/:id
+// Update listing (price, description, etc.)
+
+// DELETE /api/marketplace/listings/:id
+// Cancel/remove listing
+
+// POST /api/marketplace/listings/:id/feature
+// Make listing featured (paid feature)
+```
+
+### Claims / Purchases
+
+```typescript
+// POST /api/marketplace/listings/:id/claim
+// Start claim process, create Stripe payment intent
+
+// POST /api/marketplace/claims/:id/approve
+// Commissioner approves team transfer
+
+// POST /api/marketplace/claims/:id/deny
+// Commissioner denies transfer, triggers refund
+
+// GET /api/marketplace/claims/pending
+// Get all pending claims for commissioner's leagues
+```
+
+### Reddit Integration
+
+```typescript
+// POST /api/marketplace/listings/:id/generate-reddit-post
+// Generate formatted Reddit post content
+
+interface GenerateRedditPostRequest {
+  listingId: string;
+  subreddit?: string; // Default: findaleague
+}
+
+interface GenerateRedditPostResponse {
+  markdown: string;
+  redditUrl: string; // Pre-filled Reddit submit URL
+  subreddit: string;
+}
+
+// POST /api/marketplace/listings/:id/track-reddit-post
+// Log that user posted to Reddit (for analytics)
+
+interface TrackRedditPostRequest {
+  listingId: string;
+  subreddit: string;
+  postUrl?: string; // If user provides it
+}
+```
+
+### Orphan Team Data
+
+```typescript
+// GET /api/marketplace/orphan/:listingId/roster
+// Get full roster details from Sleeper for orphan showcase
+
+interface OrphanRosterResponse {
+  players: {
+    position: string;
+    playerId: string;
+    name: string;
+    team: string;
+    age: number;
+    // Fantasy stats if available
+  }[];
+  taxi: Player[];
+  ir: Player[];
+  picks: {
+    season: number;
+    round: number;
+    originalOwner: string;
+    status: 'own' | 'traded_away' | 'traded_for';
+    tradedFrom?: string;
+    tradedTo?: string;
+  }[];
+  leagueSettings: {
+    rosterPositions: string[];
+    taxiSlots: number;
+    irSlots: number;
+    // etc.
+  };
+  teamHistory: {
+    season: number;
+    record: string;
+    standing: number;
+    pointsFor: number;
+  }[];
+}
+```
+
+-----
+
+## Revenue Model
+
+### Transaction Fees
+
+All marketplace transactions charge **5% to the buyer** (added on top of listing price).
+
+|Transaction Type    |Buyer Pays|Example                      |
+|--------------------|----------|-----------------------------|
+|Join open league    |5%        |$100 buy-in → Buyer pays $105|
+|Claim orphan team   |5%        |$75 dues → Buyer pays $78.75 |
+|Buy team (team sale)|5%        |$400 asking → Buyer pays $420|
+
+**On withdrawals (for team sales):**
+
+- Seller receives full asking price in their LeaguePay wallet
+- Standard withdrawal: 1% fee
+- Instant withdrawal: 2.5% fee
+
+**Example - $400 Team Sale:**
+
+- Buyer pays: $420 ($400 + 5%)
+- Seller receives in wallet: $400
+- Seller withdraws (standard): $396 ($400 - 1%)
+- **Platform total take: $20 + $4 = $24 (6%)**
+
+### Premium Features
+
+|Feature         |Price|Description                             |
+|----------------|-----|----------------------------------------|
+|Featured listing|$10  |Highlighted at top of results for 7 days|
+
+### Example Revenue Math
+
+```
+Monthly marketplace activity:
+• 200 new league joins @ $100 avg buy-in × 5% = $1,000
+• 100 orphan claims @ $75 avg × 5% = $375
+• 50 team sales @ $300 avg × 5% buyer + ~1.5% seller withdraw = $975 + $225 = $1,200
+• 30 featured listings @ $10 = $300
+
+Total monthly marketplace revenue: ~$2,875
+(On top of core payment processing revenue)
+```
+
+-----
+
+## Growth Flywheel
+
+```
+                    ┌─────────────────────────────┐
+                    │   Commissioner creates      │
+                    │   league on LeaguePay       │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────┐
+                    │   Posts to marketplace      │
+                    │   + shares to Reddit        │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────┐
+                    │   Random user discovers     │
+                    │   listing                   │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────┐
+                    │   Pays, joins league        │
+                    │   (LeaguePay account)       │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────┐
+                    │   Has great experience      │
+                    │   (payments are easy)       │
+                    └──────────────┬──────────────┘
+                                   │
+                                   ▼
+                    ┌─────────────────────────────┐
+                    │   Starts their OWN league   │◄────┐
+                    │   on LeaguePay              │     │
+                    └──────────────┬──────────────┘     │
+                                   │                    │
+                                   └────────────────────┘
+                                        (repeat)
+```
+
+-----
+
+## Competitive Advantages vs Current Solutions
+
+### r/findaleague (100K+ members)
+
+|Problem                          |LeaguePay Solution      |
+|---------------------------------|------------------------|
+|No payment integration           |Pay to join in one click|
+|No verification leagues are legit|Payment = commitment    |
+|Can’t see orphan team rosters    |Full roster showcase    |
+|Commissioners ghost              |Money already collected |
+|No filtering/search              |Advanced filters        |
+|Manual coordination              |Automated onboarding    |
+
+### Facebook Groups
+
+|Problem                |LeaguePay Solution     |
+|-----------------------|-----------------------|
+|Scattered across groups|Centralized marketplace|
+|No payment integration |Integrated payments    |
+|No team transparency   |Full roster visibility |
+|Spam and scams         |Verified listings      |
+
+### Twitter/X
+
+|Problem         |LeaguePay Solution    |
+|----------------|----------------------|
+|Hard to search  |Filterable marketplace|
+|Posts get buried|Persistent listings   |
+|No structure    |Standardized format   |
+
+-----
+
+## Implementation Phases
+
+### Phase 1: MVP Marketplace
+
+- Basic listing creation (commissioners)
+- Browse page with filters
+- Join/claim flow with Stripe
+- Manual Reddit post generation (copy/paste)
+
+### Phase 2: Orphan Showcase
+
+- Sleeper API integration for roster display
+- Draft pick visualization
+- Team history display
+- Commissioner notes
+
+### Phase 3: Team Sales
+
+- Owner-initiated listings
+- Commissioner approval flow
+- Payment splitting (seller payout)
+- Transfer tracking
+
+### Phase 4: Growth Features
+
+- Featured listings (paid)
+- Reddit API integration (auto-post)
+- Analytics dashboard
+- Owner reputation system
+
+-----
+
+## Success Metrics
+
+### Marketplace Health
+
+- Active listings count
+- Listings → claims conversion rate
+- Time to fill (avg days)
+- Repeat users (listed multiple times)
+
+### Growth Metrics
+
+- New users via marketplace
+- Marketplace users → commissioners conversion
+- Reddit referral traffic
+- Organic search traffic to listings
+
+### Revenue Metrics
+
+- Marketplace fee revenue
+- Featured listing revenue
+- Team sale volume
+- Average transaction value

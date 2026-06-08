@@ -1,0 +1,461 @@
+# LeaguePay Landing Page Spec
+
+## Overview
+
+Redesigned landing page that positions LeaguePay as a complete fantasy league platform, not just a payment tool. Keeps the existing dark theme + green accent design language.
+
+**Goals:**
+
+1. Differentiate from LeagueSafe (we’re a platform, not just escrow)
+1. Showcase all features, not just payments
+1. Convert commissioners to sign up
+1. Correct pricing display (3% → 3.99%)
+
+-----
+
+## Page Structure
+
+```
+1. Hero
+2. Social Proof Bar
+3. Platform Overview (4 pillars)
+4. Feature Deep Dives
+   - Payments & Payouts
+   - Side Bets & Pools  
+   - AI Recaps & Analytics
+   - Marketplace
+5. LeagueSafe Comparison
+6. How It Works
+7. Pricing
+8. FAQ
+9. Final CTA
+10. Footer
+```
+
+-----
+
+## Section 1: Hero
+
+**Badge:** `⚡ Now integrated with Sleeper`
+
+**Headline:**
+
+```
+More Than Payments.
+It's Your League HQ.
+```
+
+**Subheadline:**
+“Collect dues, run side bets, get AI-powered recaps, and pay winners instantly. The only platform built for serious fantasy commissioners.”
+
+**Primary CTA:** `Get Started Free →` (green button)
+
+**Secondary CTA:** `See Features` (outline button)
+
+**Trust badges (horizontal row below CTAs):**
+
+```
+✓ Free for commissioners    ✓ No credit card required    ✓ Syncs with Sleeper
+```
+
+**Visual:**
+Keep the existing league payment card, but add floating badges around it showing features:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│           ⚡ Now integrated with Sleeper                    │
+│                                                             │
+│           More Than Payments.                              │
+│           It's Your League HQ.                             │
+│                                                             │
+│           Collect dues, run side bets, get AI-powered      │
+│           recaps, and pay winners instantly.               │
+│                                                             │
+│           [Get Started Free →]    [See Features]           │
+│                                                             │
+│           ✓ Free for commissioners                         │
+│           ✓ No credit card required                        │
+│           ✓ Syncs with Sleeper                             │
+│                                                             │
+│                                                             │
+│         🎲              ┌─────────────────┐       📊       │
+│      Side Bets         │ Dynasty League  │   Playoff      │
+│                        │ $1,200 pot      │   Odds         │
+│         🤖             │ ████████░░ 10/12│                │
+│      AI Recaps         └─────────────────┘     ⚡         │
+│                                             Instant       │
+│                                             Payouts       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Section 2: Social Proof Bar
+
+Light gray background strip with stats:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│     $XX,XXX+              XX+               XX+            │
+│     Processed          Leagues         Commissioners       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**For early launch, use:**
+“Built by dynasty players, for dynasty players” or a quote:
+“Finally, a platform that gets dynasty leagues.”
+
+-----
+
+## Section 3: Platform Overview
+
+**Headline:** “Everything Your League Needs”
+
+**Subheadline:** “LeaguePay isn’t just for collecting dues. It’s the command center for your entire league.”
+
+**4 cards in a row (or 2x2 on mobile):**
+
+|Icon|Title             |Description                                        |
+|----|------------------|---------------------------------------------------|
+|💰   |Payments & Payouts|Collect dues, track payments, pay winners instantly|
+|🎲   |Side Bets & Pools |Weekly challenges, squares, survivor, draft lottery|
+|🤖   |AI Recaps         |Jarvis roasts your league every week               |
+|🏪   |Marketplace       |Find leagues, fill orphans, sell your spot         |
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│         Everything Your League Needs                       │
+│                                                             │
+│         LeaguePay isn't just for collecting dues.          │
+│         It's the command center for your entire league.    │
+│                                                             │
+│   ┌───────────┐ ┌───────────┐ ┌───────────┐ ┌───────────┐ │
+│   │    💰     │ │    🎲     │ │    🤖     │ │    🏪     │ │
+│   │ Payments  │ │ Side Bets │ │    AI     │ │Marketplace│ │
+│   │ & Payouts │ │ & Pools   │ │  Recaps   │ │           │ │
+│   │           │ │           │ │           │ │           │ │
+│   │ Collect,  │ │ Weekly    │ │ Jarvis    │ │ Find      │ │
+│   │ track,    │ │ challenges│ │ roasts    │ │ leagues,  │ │
+│   │ pay       │ │ squares,  │ │ your      │ │ fill      │ │
+│   │ instantly │ │ survivor  │ │ league    │ │ orphans   │ │
+│   └───────────┘ └───────────┘ └───────────┘ └───────────┘ │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Section 4: Feature Deep Dives
+
+Each feature gets its own section with alternating layout (visual left/right).
+
+-----
+
+### 4A: Payments & Payouts
+
+**Headline:** “Payments That Actually Work”
+
+**Subheadline:** “No more chasing Venmo requests. No more ‘I’ll pay you next week.’”
+
+**Bullet points:**
+
+- ✓ Collect multi-year dynasty dues upfront
+- ✓ Track who’s paid in real-time
+- ✓ One-click payment reminders
+- ✓ Instant payouts to winners (~30 min)
+- ✓ Stripe-powered security
+
+**Visual:** Keep existing payment progress card mockup.
+
+-----
+
+### 4B: Side Bets & Pools
+
+**Headline:** “Side Bets. Squares. Survivor. Built In.”
+
+**Subheadline:** “Add excitement without the spreadsheet headaches.”
+
+**Bullet points:**
+
+- 🎯 Weekly high score challenges
+- 🏈 Super Bowl Squares (live scoring, auto-payout)
+- 💀 Survivor pools with multi-entry
+- 🏀 March Madness brackets
+- 🎰 Animated draft lottery
+
+**Visual:** Show side bet card and/or squares grid preview.
+
+```
+┌───────────────────┐  ┌───────────────────┐
+│ 🎯 WEEKLY HIGH    │  │ 🏈 SUPER BOWL     │
+│    SCORE          │  │    SQUARES        │
+│                   │  │                   │
+│ Prize: $50        │  │ $10/square        │
+│ Leader: @Josh     │  │ 67/100 sold       │
+│ 187.4 pts         │  │ [Buy Squares]     │
+└───────────────────┘  └───────────────────┘
+```
+
+-----
+
+### 4C: AI Recaps & Analytics
+
+**Headline:** “Meet Jarvis. Your League’s AI Roast Master.”
+
+**Subheadline:** “Every Tuesday, Jarvis writes a recap that roasts the losers, celebrates the winners, and tracks every storyline.”
+
+**Bullet points:**
+
+- 🤖 Personalized weekly recaps
+- 🔥 Savage roasts (opt-out available)
+- 📊 Live playoff probability
+- 📈 Streaks, records, rivalries
+- 📱 Shareable to group chat
+
+**Visual:** Show AI recap preview card.
+
+```
+┌─────────────────────────────────────────┐
+│ 📰 WEEK 7 RECAP                         │
+│                                         │
+│ "Josh's undefeated streak came to a    │
+│  crashing halt this week, courtesy of  │
+│  Sarah and her suspiciously well-timed │
+│  Jayden Daniels pickup."               │
+│                                         │
+│ 🏆 High: Sarah (156)  💀 Low: Mike (98)│
+│ 📉 Mike's playoff odds: 23% (-18%)     │
+└─────────────────────────────────────────┘
+```
+
+-----
+
+### 4D: Marketplace
+
+**Headline:** “Find Leagues. Fill Orphans. Sell Your Spot.”
+
+**Subheadline:** “The only fantasy marketplace with integrated payments.”
+
+**Bullet points:**
+
+- 🔍 Browse leagues by format, buy-in, platform
+- 👻 Full roster visibility for orphans
+- 💵 Sell your team with commissioner approval
+- 📣 One-click Reddit post generator
+- ✅ Payment = commitment (no flakes)
+
+**Visual:** Show marketplace browse preview.
+
+```
+┌─────────────────────────────────────────┐
+│ 🏈 Dynasty SF Startup      NEW LEAGUE  │
+│    $100/yr | 12-team | 4 spots left    │
+│    [View Details]       [Join - $105]  │
+├─────────────────────────────────────────┤
+│ 🏈 Competitive Dynasty     ORPHAN      │
+│    $75/yr | Rebuilder w/ 2 '27 1sts   │
+│    [View Team]        [Claim - $78.75] │
+└─────────────────────────────────────────┘
+```
+
+-----
+
+## Section 5: LeagueSafe Comparison
+
+**Headline:** “Cheaper Than LeagueSafe. 10x The Features.”
+
+**Subheadline:** “LeagueSafe charges 4% + $5 withdrawal. We charge 3.99% + 1%. And we actually do things.”
+
+**Comparison Table:**
+
+|Feature               |LeagueSafe |LeaguePay|
+|----------------------|:---------:|:-------:|
+|Collect dues          |✓          |✓        |
+|Sleeper sync          |✗          |✓        |
+|Side bets             |✗          |✓        |
+|Super Bowl Squares    |✗          |✓        |
+|AI weekly recaps      |✗          |✓        |
+|Playoff probability   |✗          |✓        |
+|Draft lottery         |✗          |✓        |
+|Marketplace           |✗          |✓        |
+|Instant payouts       |✗          |✓        |
+|Multi-year tracking   |✗          |✓        |
+|**Payment fee (card)**|**4%**     |**3.99%**|
+|**Withdrawal fee**    |**$5 flat**|**1%**   |
+
+**Example: $100 buy-in league**
+
+|                 |LeagueSafe|LeaguePay|
+|-----------------|----------|---------|
+|Pay with card    |$4.00     |$3.99    |
+|Withdraw winnings|$5.00     |$1.00    |
+|**Total fees**   |**$9.00** |**$4.99**|
+
+**Footnote:** “Cheaper fees. 10x the features. Do the math.”
+
+-----
+
+## Section 6: How It Works
+
+**Headline:** “How It Works”
+
+**Subheadline:** “Set up in under 2 minutes”
+
+**3 Steps (keep existing design, update copy):**
+
+|Step|Title             |Description                                                                  |
+|----|------------------|-----------------------------------------------------------------------------|
+|①   |Import Your League|Paste your Sleeper ID. We sync rosters, members, and standings automatically.|
+|②   |Collect & Play    |Share payment link. Run side bets. Track everything in one dashboard.        |
+|③   |Pay Winners       |Season ends, winners get paid instantly to their bank.                       |
+
+-----
+
+## Section 7: Pricing
+
+**Headline:** “Simple, Transparent Pricing”
+
+**Subheadline:** “Commissioners use LeaguePay for free. Small fee on transactions.”
+
+**CRITICAL: Update from 3% to 3.99%**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│           Free for Commissioners                           │
+│                    $0                                       │
+│                                                             │
+│           3.99% fee on dues collection                     │
+│           5% fee on pools & marketplace                    │
+│           1% withdrawal (2.5% instant)                     │
+│                                                             │
+│           ─────────────────────────────                    │
+│                                                             │
+│           ✓ Unlimited leagues                              │
+│           ✓ Sleeper integration                            │
+│           ✓ Side bets & pools                              │
+│           ✓ AI weekly recaps                               │
+│           ✓ Playoff probability                            │
+│           ✓ Draft lottery                                  │
+│           ✓ Marketplace access                             │
+│           ✓ Instant payouts                                │
+│                                                             │
+│           [Get Started Free]                               │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+
+Example: $100 buy-in league
+Member pays $103.99 → League pot gets $100
+```
+
+-----
+
+## Section 8: FAQ
+
+**Headline:** “Questions?”
+
+**Accordion-style expandable items:**
+
+**Q: How does LeaguePay make money?**
+A: Small fee on transactions (3.99% on dues, 5% on pools). Commissioners pay nothing.
+
+**Q: Is my money safe?**
+A: All payments processed through Stripe - the same platform used by Amazon, Shopify, and Lyft.
+
+**Q: Can I use LeaguePay with ESPN or Yahoo?**
+A: Currently we integrate with Sleeper. ESPN and Yahoo coming soon.
+
+**Q: How do I migrate from LeagueSafe?**
+A: Keep existing funds there for this year. Use LeaguePay for side bets and collect next year’s dues here.
+
+**Q: How do instant payouts work?**
+A: Winners can receive their payout in ~30 minutes instead of 2-3 days. Small premium (2.5% vs 1%).
+
+-----
+
+## Section 9: Final CTA
+
+**Headline:** “Ready to Level Up Your League?”
+
+**Subheadline:** “Join commissioners who’ve upgraded from spreadsheets and Venmo requests.”
+
+**CTA:** `Get Started Free →`
+
+**Trust badges:**
+
+```
+✓ Free forever    ✓ No credit card    ✓ 2 min setup
+```
+
+-----
+
+## Section 10: Footer
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  LeaguePay                                                 │
+│                                                             │
+│  Product         Resources        Legal                    │
+│  Features        Help Center      Terms                    │
+│  Pricing         Blog             Privacy                  │
+│  Marketplace     Contact                                   │
+│                                                             │
+│  Twitter/X  •  Discord                                     │
+│                                                             │
+│  © 2026 LeaguePay. Built by dynasty players.              │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Design System (Keep Existing)
+
+- **Background:** Dark navy (#0f172a)
+- **Cards:** Slightly lighter with green border/glow
+- **Accent:** Green (#22c55e)
+- **Text:** White headlines, gray-400 body
+- **Buttons:** Green primary, outline secondary
+- **Corners:** Rounded (8-12px)
+
+-----
+
+## Key Changes from Current
+
+|Current                       |New                                       |
+|------------------------------|------------------------------------------|
+|“Fantasy Payments Made Simple”|“More Than Payments. It’s Your League HQ.”|
+|6 generic payment features    |4 platform pillars + deep dives           |
+|3% fee (wrong)                |3.99% fee (correct)                       |
+|No feature differentiation    |Full feature showcase                     |
+|No comparison                 |LeagueSafe comparison (we’re cheaper!)    |
+|No social proof               |Stats bar + testimonials                  |
+|Payment-only messaging        |Platform messaging                        |
+
+-----
+
+## Implementation Priority
+
+**Phase 1 (Immediate):**
+
+1. Fix pricing (3% → 3.99%)
+1. Update hero headline and subhead
+1. Update features section structure
+
+**Phase 2 (Next):**
+
+1. Add LeagueSafe comparison table
+1. Add feature deep-dive sections
+1. Update “How It Works” copy
+
+**Phase 3 (Polish):**
+
+1. Add social proof when you have real numbers
+1. Add FAQ section
+1. Add testimonials

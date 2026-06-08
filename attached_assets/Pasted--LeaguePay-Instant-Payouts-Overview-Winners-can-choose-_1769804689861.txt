@@ -1,0 +1,461 @@
+# LeaguePay Instant Payouts
+
+## Overview
+
+Winners can choose to receive their payout instantly (~30 minutes) instead of waiting 2-3 business days for standard ACH.
+
+**Why this works:**
+
+- Impulse purchase at moment of maximum excitement (just won!)
+- Pure margin revenue on the instant fee
+- Zero operational overhead
+- Already built into Stripe, minimal dev work
+
+-----
+
+## Fee Structure
+
+|Withdrawal Type|Fee                              |Speed            |
+|---------------|---------------------------------|-----------------|
+|Standard       |1%                               |2-3 business days|
+|Instant        |2.5% (1% withdraw + 1.5% instant)|~30 minutes      |
+
+### Example: $800 Payout
+
+|Type    |Fee       |You Receive|
+|--------|----------|-----------|
+|Standard|$8 (1%)   |$792       |
+|Instant |$20 (2.5%)|$780       |
+
+**Difference: $12 to get it now.**
+
+For someone who just won $800, paying $12 to see it hit their bank in 30 minutes is an easy yes.
+
+-----
+
+## User Flow
+
+### Payout Options Screen
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏆 CONGRATULATIONS!                                        │
+│                                                             │
+│  You won the Dynasty Bros 2025 Championship!               │
+│                                                             │
+│  Your winnings: $800.00                                    │
+│                                                             │
+│  How do you want to get paid?                              │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  ⚡ INSTANT PAYOUT                                  │   │
+│  │                                                     │   │
+│  │  Get your money in ~30 minutes                     │   │
+│  │  Fee: 2.5% ($20.00)                                │   │
+│  │  You receive: $780.00                              │   │
+│  │                                                     │   │
+│  │  [Get It Now]                                      │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  🏦 STANDARD PAYOUT                                 │   │
+│  │                                                     │   │
+│  │  Arrives in 2-3 business days                      │   │
+│  │  Fee: 1% ($8.00)                                   │   │
+│  │  You receive: $792.00                              │   │
+│  │                                                     │   │
+│  │  [I Can Wait]                                      │   │
+│  └─────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Processing Screen
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚡ INSTANT PAYOUT PROCESSING                               │
+│                                                             │
+│  Amount: $780.00                                           │
+│  Destination: Chase Bank ••••4521 (Debit)                  │
+│  Estimated arrival: ~30 minutes                            │
+│                                                             │
+│  ████████████████████░░░░░░░░ Processing...               │
+│                                                             │
+│  We'll notify you when the funds hit your account.         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Confirmation
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ✅ MONEY SENT!                                             │
+│                                                             │
+│  $780.00 is on its way to Chase Bank ••••4521              │
+│                                                             │
+│  Funds typically appear within 30 minutes, but may take    │
+│  up to 2 hours depending on your bank.                     │
+│                                                             │
+│  [View Transaction Details]                                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Eligibility Requirements
+
+Stripe instant payouts require a **debit card** (not just a bank account).
+
+### If No Debit Card Linked
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ INSTANT PAYOUTS UNAVAILABLE                            │
+│                                                             │
+│  To enable instant payouts, add a debit card.              │
+│                                                             │
+│  You currently have a bank account linked, which           │
+│  only supports standard transfers (2-3 business days).     │
+│                                                             │
+│  [Add Debit Card]           [Continue with Standard]       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Requirements
+
+- User must have a debit card linked (not just bank account)
+- Card must be from a supported US bank
+- Account must be in good standing with Stripe
+
+-----
+
+## Technical Implementation
+
+### Check Eligibility
+
+```typescript
+async function checkInstantPayoutEligibility(
+  stripeAccountId: string
+): Promise<{ eligible: boolean; reason?: string }> {
+  
+  const externalAccounts = await stripe.accounts.listExternalAccounts(
+    stripeAccountId,
+    { object: 'card' }
+  );
+  
+  const eligibleCard = externalAccounts.data.find(
+    card => card.available_payout_methods?.includes('instant')
+  );
+  
+  if (!eligibleCard) {
+    return {
+      eligible: false,
+      reason: 'No eligible debit card. Add a debit card to enable instant payouts.'
+    };
+  }
+  
+  return { eligible: true };
+}
+```
+
+### Process Instant Payout
+
+```typescript
+async function processInstantPayout(
+  stripeAccountId: string,
+  grossAmount: number, // cents
+): Promise<{ success: boolean; payout?: Stripe.Payout; error?: string }> {
+  
+  // Calculate fees
+  const withdrawFee = Math.round(grossAmount * 0.01);      // 1%
+  const instantFee = Math.round(grossAmount * 0.015);      // 1.5%
+  const totalFee = withdrawFee + instantFee;               // 2.5%
+  const netAmount = grossAmount - totalFee;
+  
+  try {
+    const payout = await stripe.payouts.create(
+      {
+        amount: netAmount,
+        currency: 'usd',
+        method: 'instant',
+      },
+      {
+        stripeAccount: stripeAccountId,
+      }
+    );
+    
+    return { success: true, payout };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+```
+
+### Process Standard Payout
+
+```typescript
+async function processStandardPayout(
+  stripeAccountId: string,
+  grossAmount: number, // cents
+): Promise<{ success: boolean; payout?: Stripe.Payout; error?: string }> {
+  
+  // Calculate fee
+  const withdrawFee = Math.round(grossAmount * 0.01);  // 1%
+  const netAmount = grossAmount - withdrawFee;
+  
+  try {
+    const payout = await stripe.payouts.create(
+      {
+        amount: netAmount,
+        currency: 'usd',
+        method: 'standard',
+      },
+      {
+        stripeAccount: stripeAccountId,
+      }
+    );
+    
+    return { success: true, payout };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model Payout {
+  id                String        @id @default(cuid())
+  
+  userId            String
+  user              User          @relation(fields: [userId], references: [id])
+  
+  leagueId          String
+  league            League        @relation(fields: [leagueId], references: [id])
+  
+  // Amounts
+  grossAmount       Int           // Original amount in cents
+  withdrawFee       Int           // 1% fee in cents
+  instantFee        Int           // 1.5% fee in cents (0 if standard)
+  totalFee          Int           // Total fees
+  netAmount         Int           // Amount sent to user
+  
+  // Type
+  payoutType        PayoutType
+  
+  // Stripe
+  stripePayoutId    String?
+  stripeAccountId   String
+  
+  // Status
+  status            PayoutStatus  @default(PENDING)
+  
+  // Timing
+  requestedAt       DateTime      @default(now())
+  processedAt       DateTime?
+  completedAt       DateTime?
+  failedAt          DateTime?
+  failureReason     String?
+  
+  // Context
+  payoutReason      PayoutReason
+  
+  @@index([userId, status])
+  @@index([leagueId])
+}
+
+enum PayoutType {
+  STANDARD          // 2-3 business days, 1% fee
+  INSTANT           // ~30 minutes, 2.5% fee
+}
+
+enum PayoutStatus {
+  PENDING           // Requested, not yet sent to Stripe
+  PROCESSING        // Sent to Stripe
+  IN_TRANSIT        // On the way to bank
+  COMPLETED         // Arrived
+  FAILED            // Something went wrong
+  CANCELLED         // Cancelled before processing
+}
+
+enum PayoutReason {
+  SEASON_WINNER     // Championship payout
+  WEEKLY_PRIZE      // Weekly high score, etc.
+  SIDE_BET          // Side bet winnings
+  REFUND            // League cancelled, etc.
+  OTHER
+}
+```
+
+-----
+
+## API Routes
+
+```typescript
+// GET /api/payouts/eligibility
+// Check if user can receive instant payouts
+interface EligibilityResponse {
+  instantEligible: boolean;
+  reason?: string;
+  linkedCards: {
+    last4: string;
+    brand: string;
+    instantEligible: boolean;
+  }[];
+  linkedBanks: {
+    last4: string;
+    bankName: string;
+  }[];
+}
+
+// POST /api/payouts
+// Request a payout
+interface PayoutRequest {
+  leagueId: string;
+  amount: number;           // cents
+  payoutType: 'STANDARD' | 'INSTANT';
+  payoutReason: PayoutReason;
+}
+
+interface PayoutResponse {
+  success: boolean;
+  payout?: {
+    id: string;
+    grossAmount: number;
+    totalFee: number;
+    netAmount: number;
+    payoutType: string;
+    status: string;
+    estimatedArrival: string;
+  };
+  error?: string;
+}
+
+// GET /api/payouts/:id
+// Get payout status
+interface PayoutStatusResponse {
+  id: string;
+  status: PayoutStatus;
+  grossAmount: number;
+  totalFee: number;
+  netAmount: number;
+  payoutType: string;
+  requestedAt: string;
+  completedAt?: string;
+  destination: {
+    type: 'card' | 'bank';
+    last4: string;
+    brand?: string;
+    bankName?: string;
+  };
+}
+
+// GET /api/users/me/payouts
+// Get payout history
+interface PayoutHistoryResponse {
+  payouts: PayoutStatusResponse[];
+  totals: {
+    totalPaidOut: number;
+    totalFees: number;
+    instantCount: number;
+    standardCount: number;
+  };
+}
+```
+
+-----
+
+## Revenue Analysis
+
+### Fee Breakdown
+
+|Payout Amount|Standard Fee (1%)|Instant Fee (2.5%)|Our Instant Margin|
+|-------------|-----------------|------------------|------------------|
+|$100         |$1.00            |$2.50             |$1.50             |
+|$200         |$2.00            |$5.00             |$3.00             |
+|$500         |$5.00            |$12.50            |$7.50             |
+|$800         |$8.00            |$20.00            |$12.00            |
+|$1,000       |$10.00           |$25.00            |$15.00            |
+|$2,000       |$20.00           |$50.00            |$30.00            |
+
+**Note:** Stripe charges us ~1% + $0.50 for instant payouts. On an $800 payout, that’s $8.50. We charge 1.5% ($12), so our margin is ~$3.50 on the instant portion.
+
+### Projected Revenue
+
+Assumptions:
+
+- 30% of winners choose instant (impulse decision)
+- Average payout: $500
+- Average instant margin: ~$4 per instant payout
+
+|Scale      |Annual Payouts|Instant (30%)|Revenue from Instant|
+|-----------|--------------|-------------|--------------------|
+|1K leagues |3,000         |900          |$3,600              |
+|10K leagues|30,000        |9,000        |$36,000             |
+|50K leagues|150,000       |45,000       |$180,000            |
+
+Plus standard 1% withdrawal fee on all payouts.
+
+-----
+
+## Edge Cases
+
+### Instant Payout Fails
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ INSTANT PAYOUT FAILED                                   │
+│                                                             │
+│  We couldn't process your instant payout.                  │
+│  Reason: Card issuer declined the transfer                 │
+│                                                             │
+│  Your options:                                             │
+│  • Try a different debit card                             │
+│  • Use standard payout (2-3 days)                         │
+│                                                             │
+│  Your funds are safe and still in your account.           │
+│                                                             │
+│  [Try Different Card]    [Use Standard Payout]             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Partial Instant Availability
+
+Some banks have daily instant payout limits.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ INSTANT LIMIT REACHED                                   │
+│                                                             │
+│  Your bank limits instant transfers to $1,000/day.         │
+│  Your payout: $1,500                                       │
+│                                                             │
+│  Options:                                                  │
+│  ○ Instant $1,000 now + Standard $500 (2-3 days)          │
+│  ○ All standard (2-3 days)                                │
+│  ○ Wait until tomorrow for full instant                   │
+│                                                             │
+│  [Split Payout]    [All Standard]    [Wait]               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Minimum Payout Amount
+
+```
+Minimum payout: $10
+
+Below $10, fees don't make sense and Stripe may reject.
+```
+
+-----
+
+## Success Metrics
+
+- % of payouts choosing instant
+- Instant payout completion rate (success vs failure)
+- Revenue from instant fees
+- User satisfaction (repeat instant usage)
+- Time from request to funds received

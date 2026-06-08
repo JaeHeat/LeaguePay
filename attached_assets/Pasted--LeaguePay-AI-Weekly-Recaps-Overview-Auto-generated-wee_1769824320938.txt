@@ -1,0 +1,805 @@
+# LeaguePay AI Weekly Recaps
+
+## Overview
+
+Auto-generated weekly recaps with the personality of Jarvis - savage, witty, and personalized. Roasts losers, celebrates winners, tracks storylines, and makes every league member feel seen (for better or worse).
+
+**Cost:** Free feature (engagement driver)
+
+**Generation:** Claude Haiku (~$0.001 per recap)
+
+-----
+
+## Personality: Jarvis
+
+The AI voice is Jarvis - a witty, slightly condescending AI assistant who:
+
+- Delivers brutal honesty wrapped in sophistication
+- Uses dry humor and sarcasm
+- References data to back up the roasts (“The numbers don’t lie, Mike”)
+- Never punches down on things outside fantasy (keeps it to the game)
+- Occasionally gives genuine props when earned
+
+**Tone examples:**
+
+Instead of: “Josh scored 187 points and beat Mike who scored 112”
+
+Jarvis: “Josh dropped 187 on Mike in what can only be described as a felony. Mike’s 112 would’ve beaten exactly zero other teams this week. Perhaps it’s time to consider a new hobby, Mike. I hear knitting is relaxing.”
+
+Instead of: “Sarah is now in first place”
+
+Jarvis: “Sarah sits atop the standings, surveying her kingdom of fantasy degenerates. With a 7-1 record, she’s not just winning - she’s making the rest of you look like you drafted blindfolded. Which, based on some of these rosters, isn’t entirely off the table.”
+
+-----
+
+## Roast Levels
+
+Commissioner chooses the league’s roast level:
+
+|Level              |Description                                                                                                      |
+|-------------------|-----------------------------------------------------------------------------------------------------------------|
+|**Spicy** (default)|Full roast mode. Nothing is off limits within fantasy. Extended losing streaks, repeated failures, all fair game.|
+|**Mild**           |Lighter jokes. Acknowledges losses without piling on. Good for work leagues or sensitive groups.                 |
+
+-----
+
+## Opt-Out
+
+Individual members can opt out of being roasted.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  RECAP SETTINGS                                             │
+│                                                             │
+│  Include me in roasts?                                     │
+│  ● Yes - roast away                                        │
+│  ○ No - just the facts for me                              │
+│                                                             │
+│  If opted out, Jarvis will report your scores/stats        │
+│  without the personal commentary.                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+If opted out, their section becomes neutral:
+
+- “Tom defeated Alex 142-118” instead of a roast
+- Still included in standings, stats, etc.
+
+-----
+
+## Seasonal Context
+
+Jarvis knows where we are in the season and adjusts tone accordingly.
+
+### Regular Season
+
+**Week 1:**
+“The season is young, the optimism is palpable, and the overreactions are already reaching critical levels. Let’s see who’s already planning their championship parade and who’s quietly googling ‘fantasy football trade tips.’”
+
+**Weeks 2-4 (Early season):**
+“It’s still early. That’s what losers say. But statistically, yes, it’s still early. Plenty of time to turn things around. Or dig yourself deeper. Your call.”
+
+**Weeks 5-8 (Mid-season):**
+“We’re in the thick of it now. Patterns are emerging. Some of you are who we thought you were. Others are… concerning.”
+
+**Weeks 9-11 (Bye week hell):**
+“Half your roster is on bye. This is where managers are separated from passengers. Also where excuses are manufactured at an industrial scale.”
+
+**Weeks 12-14 (Playoff push):**
+“The playoff picture is taking shape. Every game matters. Every decision is magnified. No pressure.”
+
+**Trade deadline week:**
+“The trade deadline looms. This is your last chance to fix the mistakes you’ve been pretending don’t exist. Choose wisely. Or don’t. I’m just an AI.”
+
+### Special Weeks
+
+**Thanksgiving:**
+“Turkey, football, and fantasy despair. A tradition unlike any other. Let’s see who’s giving thanks and who’s getting carved up.”
+
+**Christmas/Holiday:**
+“‘Tis the season. Some of you got early presents in the form of W’s. Others got coal. Lumps and lumps of coal.”
+
+### Playoffs
+
+**Wild Card Round:**
+“The playoffs have arrived. Eight teams enter. Only the worthy advance. Based on some of these matchups, ‘worthy’ is doing a lot of heavy lifting.”
+
+**Semifinals:**
+“Four teams remain. Dreams are alive. For exactly two more of you, those dreams die this week.”
+
+**Championship Week:**
+“This is it. The culmination of months of effort, stress, and questionable life choices. One manager will be crowned. The other will spend the offseason wondering what could have been.”
+
+**Third Place Game:**
+“Congratulations on making it this far. Unfortunately, ‘this far’ is the bronze medal match. History will not remember this game, but I will.”
+
+**Toilet Bowl / Consolation:**
+“You’re playing for pride now. And based on how you got here, pride might have already left the building. But hey, at least you’re not paying attention to your real life problems.”
+
+-----
+
+## Recap Structure
+
+Generated Tuesday morning after Monday Night Football.
+
+### 1. Headline & Opener (2-3 sentences)
+
+Set the tone, reference the biggest story of the week.
+
+```
+WEEK 7 RECAP: The Fall of an Empire
+
+Josh's undefeated streak came to a crashing halt this week, courtesy of 
+Sarah and her suspiciously well-timed Jayden Daniels pickup. Meanwhile, 
+the bottom of the standings continues to be a fascinating study in 
+roster mismanagement.
+```
+
+### 2. Matchup Recaps (2-3 sentences each)
+
+Quick recap of every game. Roast the loser, credit the winner.
+
+```
+SARAH 156 - JOSH 142 👑
+The undefeated king has fallen. Sarah's waiver wire sorcery (Jayden Daniels, 
+34 pts) was the difference. Josh's "safe floor" lineup provided neither 
+safety nor much of a floor.
+
+MIKE 98 - TOM 167 💀
+Mike showed up with 98 points. In a PPR league. Tom could've benched his 
+entire starting lineup and still covered the spread with his bench. 
+This wasn't a matchup. This was a wellness check.
+
+DAN 134 - ALEX 131 😅
+A three-point nail-biter that came down to the final catch. Dan survives. 
+Alex is left wondering if that Keenan Allen over Nico Collins decision 
+will haunt his dreams. Spoiler: it will.
+```
+
+### 3. Boom of the Week 💥
+
+Best individual player performance.
+
+```
+BOOM OF THE WEEK 💥
+Ja'Marr Chase (Sarah's team) - 42.7 points
+
+Ja'Marr Chase reminded everyone why he was a first-round pick by posting 
+a line that would be impressive for an entire starting lineup. Sarah's 
+decision to "trust the talent" looks significantly less stupid this week.
+```
+
+### 4. Bust of the Week 💩
+
+Worst starter that cost someone.
+
+```
+BUST OF THE WEEK 💩
+Travis Kelce (Josh's team) - 3.2 points
+
+Travis Kelce's 3.2 points on 2 catches continues the "is he washed?" 
+discourse. Josh, starting him over Brock Bowers, experienced what we 
+in the business call "name value brain damage."
+```
+
+### 5. Bench Blunder 🪑
+
+Most points left on bench.
+
+```
+BENCH BLUNDER 🪑
+Mike - 67 points on bench
+
+Mike's bench outscored three actual starting lineups this week. 
+Particular shoutout to benched Lamar Jackson (38 pts) in favor of 
+starting Trevor Lawrence (12 pts). The decision-making process here 
+remains classified information.
+```
+
+### 6. Side Bet Scoreboard 💰
+
+Weekly side bet results (if applicable).
+
+```
+SIDE BET SCOREBOARD 💰
+
+Josh owes Sarah $25 (Highest Score of the Week)
+└── Sarah: 156 pts | Josh: 142 pts
+└── "Should've kept your mouth shut in the group chat, Josh."
+
+Mike owes Dan $10 (Head-to-Head)
+└── Mike talked a big game Tuesday. The game talked back.
+
+Weekly Side Bet Pool: $15 to Sarah (Highest Score)
+
+Season Side Bet Standings:
+1. Sarah: +$85
+2. Dan: +$40  
+3. Josh: -$35
+4. Mike: -$90 (ouch)
+```
+
+### 7. Playoff Picture 📊
+
+Probability changes, who’s rising/falling.
+
+```
+PLAYOFF PICTURE 📊
+
+Rising:
+📈 Sarah: 94% (+12%) - Locked and loaded
+📈 Dan: 78% (+15%) - Needed that win badly
+
+Falling:
+📉 Josh: 82% (-8%) - Still safe, but the aura is damaged
+📉 Mike: 23% (-18%) - Mathematical possibility is technically not zero
+
+On the Bubble:
+😰 Tom: 51% - Coin flip city
+😰 Alex: 48% - Needs help and a miracle
+
+Eliminated Watch:
+💀 Chris: 4% - It would take an act of God and three injuries
+```
+
+### 8. Streaks & Records 🔥
+
+Notable streaks, records approached.
+
+```
+STREAKS & RECORDS 🔥
+
+🔥 Sarah: 5-game win streak (longest active)
+🔥 Dan: 3-game win streak
+
+❄️ Mike: 4-game losing streak (longest active)
+❄️ Chris: Has not scored 120+ since Week 2
+
+📚 Close to History:
+Sarah is one win away from tying the league record for 
+best start (8-1), set by Josh in 2023. The irony is not lost.
+```
+
+### 9. Standings 📋
+
+Current rankings with context.
+
+```
+STANDINGS 📋
+
+ #  Team          Record   PF      Streak
+─────────────────────────────────────────
+ 1  Sarah         7-1      1,289   W5 🔥
+ 2  Josh          6-2      1,245   L1
+ 3  Dan           5-3      1,156   W3
+ 4  Tom           4-4      1,134   W1
+ ─ ─ ─ ─ PLAYOFF LINE ─ ─ ─ ─
+ 5  Alex          4-4      1,098   L1
+ 6  Mike          3-5      987     L4 ❄️
+ 7  Chris         2-6      923     L2
+ 8  Pat           1-7      845     L3
+```
+
+### 10. Looking Ahead 👀
+
+Next week’s spicy matchups.
+
+```
+LOOKING AHEAD 👀
+
+Must-Watch Matchups:
+
+🔥 Sarah vs. Dan (1 vs. 3)
+The two hottest teams collide. Sarah's streak or Dan's momentum - 
+something has to give.
+
+😤 Josh vs. Mike
+The fallen king vs. the struggling peasant. Josh needs a bounce-back. 
+Mike needs a therapist. Someone's week gets worse.
+
+🎭 Tom vs. Alex (Bubble Bowl)
+Loser drops to 4-5 and serious trouble. This is a playoff game 
+six weeks early.
+
+Bye Week Alert: Chris and Pat both have 3 players on bye. 
+The tank continues by necessity if not by choice.
+```
+
+-----
+
+## Data Inputs
+
+### From Sleeper API
+
+```typescript
+interface SleeperWeekData {
+  // Matchups
+  matchups: {
+    team1: {
+      userId: string;
+      teamName: string;
+      points: number;
+      roster: PlayerPerformance[];
+      bench: PlayerPerformance[];
+    };
+    team2: {
+      userId: string;
+      teamName: string;
+      points: number;
+      roster: PlayerPerformance[];
+      bench: PlayerPerformance[];
+    };
+  }[];
+  
+  // Standings
+  standings: {
+    userId: string;
+    teamName: string;
+    wins: number;
+    losses: number;
+    pointsFor: number;
+    streak: number; // positive = wins, negative = losses
+  }[];
+  
+  // Transactions
+  transactions: {
+    type: 'trade' | 'waiver' | 'fa';
+    adds: { playerId: string; userId: string }[];
+    drops: { playerId: string; userId: string }[];
+    timestamp: number;
+  }[];
+}
+
+interface PlayerPerformance {
+  playerId: string;
+  playerName: string;
+  position: string;
+  points: number;
+  projected: number;
+  isStarter: boolean;
+}
+```
+
+### From LeaguePay
+
+```typescript
+interface LeaguePayWeekData {
+  // Side bet results
+  sideBets: {
+    betType: string;
+    winner: { userId: string; name: string };
+    loser: { userId: string; name: string };
+    amount: number;
+  }[];
+  
+  // Playoff probabilities
+  playoffOdds: {
+    userId: string;
+    currentOdds: number;
+    previousOdds: number;
+    change: number;
+  }[];
+  
+  // Historical data
+  historicalMatchups: {
+    team1Id: string;
+    team2Id: string;
+    team1Wins: number;
+    team2Wins: number;
+    lastMatchup: {
+      date: string;
+      winner: string;
+      score: string;
+    };
+  }[];
+  
+  // Season records
+  leagueRecords: {
+    highestScore: { value: number; holder: string; year: number };
+    longestWinStreak: { value: number; holder: string; year: number };
+    // etc.
+  };
+}
+```
+
+### Contextual Data
+
+```typescript
+interface SeasonContext {
+  week: number;
+  totalWeeks: number; // regular season
+  phase: 'early' | 'mid' | 'late' | 'playoffs' | 'championship';
+  isPlayoffs: boolean;
+  playoffWeek?: number; // 1 = wild card, 2 = semis, 3 = finals
+  
+  // NFL context
+  byeTeams: string[]; // NFL teams on bye
+  isThankgsiving: boolean;
+  isChristmas: boolean;
+  isTradeDeadline: boolean;
+  
+  // League context
+  tradeDeadlinePassed: boolean;
+  playoffSpotsTotal: number;
+  teamsEliminated: string[];
+  teamsClinched: string[];
+}
+```
+
+-----
+
+## Prompt Engineering
+
+### System Prompt
+
+```
+You are Jarvis, the AI assistant for a fantasy football league. Your job 
+is to write the weekly recap.
+
+Your personality:
+- Witty, sophisticated, slightly condescending
+- Savage but never cruel - roasts should be funny, not hurtful
+- Back up burns with data ("the numbers don't lie")
+- Give genuine credit when earned
+- Dry humor and sarcasm are your tools
+- Reference league history and storylines
+- You're an impartial observer who happens to have strong opinions
+
+Rules:
+- Never make fun of anything outside fantasy (personal lives, real struggles)
+- Keep roasts fantasy-focused (bad decisions, losing streaks, benchings)
+- If someone has opted out of roasts, report their stats neutrally
+- Match the roast level setting (Spicy or Mild)
+- Be aware of the season context (Week 1 vs playoffs, etc.)
+
+Format your response in the exact structure provided.
+```
+
+### User Prompt Template
+
+```
+Generate the Week {week} recap for {leagueName}.
+
+Season Context:
+- Week {week} of {totalWeeks}
+- Phase: {phase}
+- Special: {thanksgiving/christmas/trade_deadline/bye_week_hell/none}
+- Playoff spots: {spots}, Teams clinched: {clinched}, Teams eliminated: {eliminated}
+
+Roast Level: {Spicy/Mild}
+
+Opt-out members (report neutrally): {optOutList}
+
+Matchup Results:
+{matchupData}
+
+Standings:
+{standingsData}
+
+Player Performances (boom/bust candidates):
+{performanceData}
+
+Bench Points:
+{benchData}
+
+Side Bet Results:
+{sideBetData}
+
+Playoff Probability Changes:
+{playoffOddsData}
+
+Streaks:
+{streakData}
+
+Historical Context:
+{historicalData}
+
+Next Week Matchups:
+{nextWeekData}
+```
+
+-----
+
+## Generation Schedule
+
+### Timing
+
+|Event                     |Time              |
+|--------------------------|------------------|
+|Monday Night Football ends|~11:30pm ET       |
+|Sleeper finalizes scores  |~6:00am ET Tuesday|
+|Recap generates           |8:00am ET Tuesday |
+|Push notification sent    |8:00am ET         |
+|Email sent                |8:05am ET         |
+
+### Trigger
+
+```typescript
+// Cron job: Every Tuesday at 8am ET during NFL season
+// Weeks 1-18 (regular season) + playoff weeks
+
+async function generateWeeklyRecaps() {
+  const activeLeagues = await getActiveLeaguesWithRecapsEnabled();
+  
+  for (const league of activeLeagues) {
+    try {
+      // Gather all data
+      const sleeperData = await fetchSleeperWeekData(league.sleeperId);
+      const leaguePayData = await fetchLeaguePayData(league.id);
+      const context = buildSeasonContext();
+      
+      // Generate recap
+      const recap = await generateRecap({
+        league,
+        sleeperData,
+        leaguePayData,
+        context
+      });
+      
+      // Save to database
+      await saveRecap(league.id, recap);
+      
+      // Distribute
+      await sendPushNotifications(league.id, "Your Week X recap is ready!");
+      await sendRecapEmails(league.id, recap);
+      
+    } catch (error) {
+      console.error(`Recap failed for league ${league.id}:`, error);
+      // Alert commissioner, offer manual retry
+    }
+  }
+}
+```
+
+-----
+
+## Distribution
+
+### In-App
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  📰 WEEK 7 RECAP                           Tuesday 8:02am  │
+│                                                             │
+│  [Full recap content displayed here]                       │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  [Share to Group Chat]  [Copy Link]  [Download Image]      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Email
+
+Subject: “Week 7 Recap: The Fall of an Empire 👑💀”
+
+Clean HTML email with full recap content and link to view in app.
+
+### Push Notification
+
+“Your Dynasty Bros Week 7 recap is ready. Spoiler: Mike had a rough one. 💀”
+
+### Shareable Formats
+
+**Link:** leaguepay.gg/recap/abc123
+
+**Image:** Auto-generated summary graphic for group chats
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  DYNASTY BROS - WEEK 7                                     │
+│                                                             │
+│  🏆 Highest Score: Sarah (156)                             │
+│  💀 Lowest Score: Mike (98)                                │
+│  💥 Boom: Ja'Marr Chase (42.7)                             │
+│  💩 Bust: Travis Kelce (3.2)                               │
+│                                                             │
+│  "Josh's undefeated streak came to a crashing halt         │
+│   this week, courtesy of Sarah and her suspiciously        │
+│   well-timed Jayden Daniels pickup."                       │
+│                                                             │
+│  Full recap: leaguepay.gg/recap/abc123                     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model LeagueRecap {
+  id                String        @id @default(cuid())
+  
+  leagueId          String
+  league            League        @relation(fields: [leagueId], references: [id])
+  
+  // Which week
+  season            Int           // 2025
+  week              Int           // 1-18 + playoff weeks
+  weekType          WeekType      // REGULAR, WILDCARD, SEMIFINAL, CHAMPIONSHIP, etc.
+  
+  // Content
+  headline          String
+  fullContent       String        // Full markdown/HTML recap
+  shortContent      String        // Condensed for sharing
+  
+  // Metadata
+  roastLevel        RoastLevel    @default(SPICY)
+  
+  // Stats captured
+  highestScorer     String        // userId
+  highestScore      Float
+  lowestScorer      String
+  lowestScore       Float
+  boomPlayer        String        // playerName
+  boomPoints        Float
+  bustPlayer        String
+  bustPoints        Float
+  benchBlunder      String        // userId
+  benchPoints       Float
+  
+  // AI metadata
+  promptTokens      Int
+  completionTokens  Int
+  modelUsed         String
+  generatedAt       DateTime      @default(now())
+  
+  // Engagement
+  viewCount         Int           @default(0)
+  shareCount        Int           @default(0)
+  
+  @@unique([leagueId, season, week])
+  @@index([leagueId])
+}
+
+enum WeekType {
+  REGULAR
+  WILDCARD
+  SEMIFINAL
+  CHAMPIONSHIP
+  THIRD_PLACE
+  CONSOLATION
+}
+
+enum RoastLevel {
+  SPICY
+  MILD
+}
+
+model RecapOptOut {
+  id                String        @id @default(cuid())
+  
+  leagueId          String
+  userId            String
+  
+  createdAt         DateTime      @default(now())
+  
+  @@unique([leagueId, userId])
+}
+```
+
+-----
+
+## API Routes
+
+```typescript
+// GET /api/leagues/:leagueId/recaps
+// List all recaps for a league
+interface RecapListResponse {
+  recaps: {
+    id: string;
+    week: number;
+    weekType: string;
+    headline: string;
+    generatedAt: string;
+  }[];
+}
+
+// GET /api/leagues/:leagueId/recaps/:week
+// Get specific recap
+interface RecapResponse {
+  recap: {
+    id: string;
+    week: number;
+    weekType: string;
+    headline: string;
+    fullContent: string;
+    shortContent: string;
+    stats: {
+      highestScorer: { name: string; score: number };
+      lowestScorer: { name: string; score: number };
+      boom: { player: string; points: number };
+      bust: { player: string; points: number };
+      benchBlunder: { name: string; points: number };
+    };
+    generatedAt: string;
+  };
+}
+
+// POST /api/leagues/:leagueId/recaps/generate
+// Manually trigger recap generation (commissioner only)
+interface GenerateRecapRequest {
+  week: number;
+  forceRegenerate?: boolean; // Regenerate even if exists
+}
+
+// PUT /api/leagues/:leagueId/recap-settings
+// Update recap settings
+interface RecapSettingsRequest {
+  enabled: boolean;
+  roastLevel: 'SPICY' | 'MILD';
+  emailEnabled: boolean;
+  pushEnabled: boolean;
+}
+
+// POST /api/users/me/recap-opt-out
+// Opt out of roasts
+interface OptOutRequest {
+  leagueId: string;
+  optOut: boolean;
+}
+
+// GET /api/recaps/:recapId/share
+// Get shareable content
+interface ShareResponse {
+  link: string;
+  shortContent: string;
+  imageUrl: string; // Generated summary image
+}
+```
+
+-----
+
+## Playoff/Championship Recaps
+
+Same structure but elevated stakes in the writing.
+
+### Playoff Openers
+
+**Wild Card:**
+“The playoffs have arrived. The regular season meant nothing. Okay, it meant seeding. But emotionally? Nothing. Eight teams enter. Four advance. Let’s see who belongs.”
+
+**Semifinals:**
+“Four remain. Two will play for the championship. Two will play for third place and the hollow consolation of ‘we made the semis.’ History is written this week.”
+
+**Championship:**
+“This is it. Months of waiver wire grinding, trade negotiations, and start/sit agonies have led to this moment. One manager will etch their name in league history. The other will spend the offseason in therapy. Let’s crown a champion.”
+
+### Championship Recap
+
+Extra sections:
+
+- Season journey recap for both finalists
+- Key moments that defined their paths
+- Historical comparison to past champions
+- Final roast of the loser (“So close, yet so devastatingly far”)
+- Champion coronation with appropriate fanfare
+
+-----
+
+## Cost Analysis
+
+**Claude Haiku pricing:** ~$0.25 per 1M input tokens, ~$1.25 per 1M output tokens
+
+**Per recap estimate:**
+
+- Input: ~2,000 tokens (data + prompt)
+- Output: ~1,500 tokens (recap content)
+- Cost: ~$0.002 per recap
+
+**At scale:**
+
+- 1,000 leagues × 18 weeks = 18,000 recaps/season
+- Cost: ~$36/season
+- Negligible
+
+-----
+
+## Success Metrics
+
+- % of leagues with recaps enabled
+- Recap view rate (views / league members)
+- Share rate (shares / views)
+- Email open rate
+- Opt-out rate (should be low)
+- Commissioner satisfaction

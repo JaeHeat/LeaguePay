@@ -1,0 +1,1220 @@
+# LeaguePay Side Bets & Weekly Challenges
+
+## Overview
+
+Enable peer-to-peer side bets between league members on weekly matchups. Users can challenge their opponent (or any leaguemate) to a custom wager with optional point spreads/handicaps.
+
+**Core Value Props:**
+
+- Adds excitement to every weekly matchup
+- Keeps users engaged even during blowouts (spread bets)
+- Creates social dynamics and trash talk opportunities
+- Pure margin revenue for LeaguePay (fee on winnings)
+- Differentiator vs LeagueSafe (they don’t have this)
+
+-----
+
+## User Flow
+
+### Challenge Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     WEEK 8 MATCHUP                          │
+│                                                             │
+│     Your Team                    vs           Opponent      │
+│     Projected: 142.5                      Projected: 138.2  │
+│                                                             │
+│     [💰 Challenge to Side Bet]                             │
+└─────────────────────────────────────────────────────────────┘
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   CREATE CHALLENGE                          │
+│                                                             │
+│  Bet Amount: $[25____]                                     │
+│                                                             │
+│  Bet Type:                                                 │
+│  ○ Straight Up (whoever wins the matchup)                  │
+│  ● With Spread (handicap)                                  │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ You give: [4.5] points                              │   │
+│  │                                                     │   │
+│  │ To win: Your score must beat opponent by 4.5+      │   │
+│  │ Example: You 145, Them 141 = YOU LOSE (by 0.5)     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Optional message:                                         │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ "Put your money where your mouth is 😤"             │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Fee: 5% of winnings ($1.25 if you win)                   │
+│                                                             │
+│  [Send Challenge]                                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Response Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🔔 INCOMING CHALLENGE                                      │
+│                                                             │
+│  @JoshTeam challenged you to a $25 side bet!               │
+│                                                             │
+│  Terms:                                                     │
+│  • Amount: $25                                             │
+│  • Type: With Spread                                       │
+│  • Spread: They give you 4.5 points                        │
+│  • Week: 8 (ends Sunday 8pm ET)                            │
+│                                                             │
+│  Their message:                                             │
+│  "Put your money where your mouth is 😤"                    │
+│                                                             │
+│  If you WIN: +$23.75 (after 5% fee)                        │
+│  If you LOSE: -$25.00                                      │
+│                                                             │
+│  [Accept]    [Counter]    [Decline]                        │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Counter Offer Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    COUNTER OFFER                            │
+│                                                             │
+│  Original: $25 with 4.5 point spread (you receive)         │
+│                                                             │
+│  Your counter:                                             │
+│  Amount: $[50____]                                         │
+│                                                             │
+│  Spread: ○ Keep their spread (you +4.5)                    │
+│          ○ Straight up (no spread)                         │
+│          ● New spread: You give [2__] points               │
+│                                                             │
+│  Message:                                                   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ "Make it interesting. $50 and I'll give YOU 2."     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Send Counter]    [Cancel]                                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Challenge States
+
+```
+PENDING_RESPONSE    → Waiting for opponent to accept/decline/counter
+COUNTERED          → Counter offer sent, waiting for original challenger
+ACCEPTED           → Both parties agreed, funds locked
+DECLINED           → Opponent declined, no bet
+EXPIRED            → No response before deadline
+LOCKED             → Week started, bet is live
+SETTLED            → Week ended, winner paid
+CANCELLED          → Cancelled before lock (mutual agreement)
+DISPUTED           → Score dispute (rare, manual review)
+```
+
+### State Machine
+
+```
+                    ┌──────────────┐
+                    │   CREATED    │
+                    └──────┬───────┘
+                           │
+              ┌────────────┼────────────┐
+              ▼            ▼            ▼
+        ┌─────────┐  ┌──────────┐  ┌─────────┐
+        │DECLINED │  │COUNTERED │  │ACCEPTED │
+        └─────────┘  └────┬─────┘  └────┬────┘
+                          │             │
+                    ┌─────┴─────┐       │
+                    ▼           ▼       │
+              ┌─────────┐ ┌─────────┐   │
+              │DECLINED │ │ACCEPTED │   │
+              └─────────┘ └────┬────┘   │
+                               │        │
+                               ▼        ▼
+                         ┌──────────────────┐
+                         │      LOCKED      │
+                         │  (week started)  │
+                         └────────┬─────────┘
+                                  │
+                                  ▼
+                         ┌──────────────────┐
+                         │     SETTLED      │
+                         │  (winner paid)   │
+                         └──────────────────┘
+```
+
+-----
+
+## Bet Types
+
+### 1. Straight Up
+
+Simple head-to-head. Whoever wins the matchup wins the bet.
+
+```
+You: 142.3 pts
+Them: 138.7 pts
+Result: YOU WIN (+$23.75 after fee)
+```
+
+### 2. Point Spread (Handicap)
+
+Favored team gives points. Adds strategy for lopsided matchups.
+
+```
+Spread: You -6.5 (you give 6.5 points)
+
+You: 142.3 pts → Adjusted: 135.8
+Them: 138.7 pts → Adjusted: 138.7
+
+Result: YOU LOSE (135.8 < 138.7)
+```
+
+### 3. Over/Under (Combined Score)
+
+Bet on total combined points for both teams.
+
+```
+Line: 275.5 combined points
+
+You: 142.3 pts
+Them: 138.7 pts
+Combined: 281.0
+
+Result: OVER wins
+```
+
+### 4. Margin of Victory
+
+Bet on winning by X+ points.
+
+```
+Bet: You win by 10+
+
+You: 142.3 pts
+Them: 138.7 pts
+Margin: 3.6
+
+Result: YOU LOSE (didn't win by 10+)
+```
+
+### 5. Highest Single Player Score
+
+Side bet on whose best player scores more.
+
+```
+Your highest: Ja'Marr Chase 28.4
+Their highest: CeeDee Lamb 24.1
+
+Result: YOU WIN
+```
+
+-----
+
+## Funding & Settlement
+
+### Pre-Funding Required
+
+All bets require upfront funding. No exceptions. This eliminates payment failures and ensures every bet is guaranteed to pay out.
+
+```
+Challenge created
+        │
+        ▼
+Challenger's $25 held in escrow (Stripe)
+        │
+        ▼
+Challenge sent to opponent
+        │
+        ▼
+Opponent accepts → Opponent's $25 held in escrow
+        │
+        ▼
+Both funds locked until settlement
+        │
+        ▼
+Week ends → Sleeper API confirms scores
+        │
+        ▼
+Winner receives $47.50 (after 5% fee on winnings)
+Loser receives $0
+LeaguePay keeps $2.50
+```
+
+**Why no pay-later option:**
+
+- Eliminates deadbeats and payment failures
+- No awkward “your card was declined” situations
+- Guaranteed payouts build trust
+- Simpler system, fewer edge cases
+- Users who won’t fund upfront probably shouldn’t be betting
+
+-----
+
+## Fee Structure
+
+### Winner Pays Model
+
+Only the winner pays a fee (on their winnings).
+
+|Bet Amount|Winner Gets|Fee (5%)|Loser Pays|
+|----------|-----------|--------|----------|
+|$10       |$19.50     |$0.50   |$10       |
+|$25       |$47.50     |$2.50   |$25       |
+|$50       |$95.00     |$5.00   |$50       |
+|$100      |$190.00    |$10.00  |$100      |
+
+**Why winner pays:** Feels more fair. Loser already lost their bet, don’t charge them a fee on top.
+
+### Alternative: Split Fee Model
+
+Both parties pay 2.5% each. Total 5% to platform.
+
+|Bet Amount|Winner Gets|Fee Split |Loser Pays|
+|----------|-----------|----------|----------|
+|$25       |$48.75     |$0.63 each|$24.38    |
+
+**Simpler math, but feels worse for loser.**
+
+### Volume Discounts
+
+Reward active bettors with lower fees based on rolling 30-day volume.
+
+|30-Day Volume  |Fee Rate|Example: $50 Bet Win|
+|---------------|--------|--------------------|
+|$0 - $500      |5.0%    |$47.50 payout       |
+|$501 - $1,500  |4.0%    |$48.00 payout       |
+|$1,501 - $3,000|3.0%    |$48.50 payout       |
+|$3,001 - $5,000|2.5%    |$48.75 payout       |
+|$5,001+        |2.0%    |$49.00 payout       |
+
+**How it works:**
+
+- Volume = total amount wagered (win or lose) in last 30 days
+- Tier calculated at time of bet settlement
+- Displayed to user before placing bet
+- Resets rolling, not calendar month
+
+**Example progression:**
+
+```
+Week 1: User bets $200 total → 5% tier
+Week 2: User bets $400 total → Now at $600, drops to 4% tier
+Week 3: User bets $500 total → Now at $1,100, stays at 4%
+Week 4: User bets $600 total → Now at $1,700, drops to 3% tier
+```
+
+**Why this works:**
+
+- Rewards your most engaged users
+- Encourages more betting to hit next tier
+- Big players feel valued, not gouged
+- Still profitable at 2% floor (pure margin)
+
+**Display in UI:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  YOUR BETTING TIER                                          │
+│                                                             │
+│  Current: SILVER (4% fee)                                  │
+│  30-day volume: $847                                       │
+│                                                             │
+│  ████████████░░░░░░░░ $653 to GOLD (3%)                   │
+│                                                             │
+│  Tiers: Bronze (5%) → Silver (4%) → Gold (3%) →           │
+│         Platinum (2.5%) → Diamond (2%)                     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Notifications
+
+### Push / Email Triggers
+
+|Event             |Challenger       |Opponent       |
+|------------------|-----------------|---------------|
+|Challenge sent    |✓ Confirmation   |✓ New challenge|
+|Counter received  |✓ Counter alert  |-              |
+|Challenge accepted|✓ Bet confirmed  |✓ Bet confirmed|
+|Challenge declined|✓ Declined notice|-              |
+|Challenge expired |✓ Expired notice |-              |
+|Week locked       |✓ Bet is live    |✓ Bet is live  |
+|Bet settled       |✓ Result + payout|✓ Result       |
+
+### In-App Notifications
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│ 🔔 Notifications                                            │
+├─────────────────────────────────────────────────────────────┤
+│ 💰 @MikeTeam accepted your $25 challenge! Bet is locked.   │
+│    Week 8 • 2 hours ago                                     │
+├─────────────────────────────────────────────────────────────┤
+│ 🎉 You won your side bet vs @MikeTeam! +$47.50             │
+│    Week 7 • 1 day ago                                       │
+├─────────────────────────────────────────────────────────────┤
+│ 📩 @SarahTeam countered your challenge: $50 straight up    │
+│    Week 8 • 3 hours ago                     [View Counter] │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## User Controls (Not Commissioner)
+
+Side betting is a **user choice**, not a league setting. Commissioners don’t get to decide if their members can bet with each other.
+
+### User Betting Preferences
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MY BETTING SETTINGS                                        │
+│                                                             │
+│  Side bets: [✓] Enabled  [ ] Disabled                      │
+│                                                             │
+│  If disabled, you won't receive challenges and can't       │
+│  send them. Other league members can still bet.            │
+│                                                             │
+│  Who can challenge me:                                      │
+│  [✓] Weekly matchup opponents only                         │
+│  [ ] Any league member                                      │
+│                                                             │
+│  Auto-decline challenges over: $[____] (blank = no limit)  │
+│                                                             │
+│  Notifications:                                             │
+│  [✓] Push notifications for challenges                     │
+│  [✓] Email notifications for challenges                    │
+│  [✓] Weekly betting recap                                  │
+│                                                             │
+│  [Save Preferences]                                         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Why Commissioners Don’t Control This
+
+1. **User autonomy** - It’s their money, their choice
+1. **No paternalism** - Adults can decide if they want to bet
+1. **Avoids drama** - Commish can’t be blamed for “allowing” or “banning” betting
+1. **Simpler** - One less league setting to configure
+1. **More adoption** - Users in “no betting” leagues can still participate
+
+### What Commissioners CAN See
+
+Commissioners get visibility but not control:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  LEAGUE SIDE BET ACTIVITY                   (View Only)    │
+│                                                             │
+│  This Week: 7 active bets | $340 total wagered            │
+│  Season: 89 bets settled | $4,230 total volume            │
+│                                                             │
+│  [View Leaderboard]                                        │
+│                                                             │
+│  Note: Side betting is controlled by individual users,     │
+│  not league settings. You cannot enable or disable         │
+│  betting for your league members.                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Platform-Level Limits (LeaguePay Sets These)
+
+LeaguePay sets reasonable guardrails that apply to everyone:
+
+|Setting               |Value                |Rationale                   |
+|----------------------|---------------------|----------------------------|
+|Minimum bet           |$5                   |Not worth processing smaller|
+|Maximum bet           |$500                 |Responsible gambling        |
+|Max open bets per week|5                    |Prevent over-exposure       |
+|Challenge expiry      |48 hours             |Keep things moving          |
+|Lock time             |First kickoff of week|Standard                    |
+
+These are platform rules, not commissioner choices.
+
+-----
+
+## Dashboard Views
+
+### My Active Bets
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MY SIDE BETS                          Week 8              │
+│                                                             │
+│  Active Bets (2)                                           │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ vs @MikeTeam          $25 • Straight Up    LOCKED  │   │
+│  │ Current: You 87.4 - Them 72.1              +15.3   │   │
+│  └─────────────────────────────────────────────────────┘   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ vs @SarahTeam         $50 • You -3.5       LOCKED  │   │
+│  │ Current: You 87.4 - Them 91.2 (adj: 83.9)  -7.3   │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Pending (1)                                               │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ vs @TomTeam           $20 • Straight Up   PENDING  │   │
+│  │ Waiting for response...         Expires in 18hrs   │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  This Season: 8-4 record • +$127.50 profit                 │
+│                                                             │
+│  [View History]                                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Bet History
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  SIDE BET HISTORY                     2025 Season          │
+│                                                             │
+│  Record: 8W - 4L - 0P                                      │
+│  Profit/Loss: +$127.50                                     │
+│  Total wagered: $425                                       │
+│  Win rate: 66.7%                                           │
+│                                                             │
+│  ┌────────┬───────────┬────────┬──────────┬────────────┐   │
+│  │ Week   │ Opponent  │ Amount │ Type     │ Result     │   │
+│  ├────────┼───────────┼────────┼──────────┼────────────┤   │
+│  │ Week 7 │ @MikeTeam │ $25    │ Straight │ W +$23.75  │   │
+│  │ Week 7 │ @JoeTeam  │ $50    │ -4.5 pts │ L -$50.00  │   │
+│  │ Week 6 │ @SarahTm  │ $25    │ Straight │ W +$23.75  │   │
+│  │ Week 5 │ @MikeTeam │ $100   │ +3.0 pts │ W +$95.00  │   │
+│  │ ...    │ ...       │ ...    │ ...      │ ...        │   │
+│  └────────┴───────────┴────────┴──────────┴────────────┘   │
+│                                                             │
+│  [Export CSV]                                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### League Leaderboard
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🎰 SIDE BET LEADERBOARD              Dynasty Bros 2025    │
+│                                                             │
+│  ┌────┬─────────────┬────────┬──────────┬─────────────┐    │
+│  │ #  │ Team        │ Record │ Win %    │ Profit      │    │
+│  ├────┼─────────────┼────────┼──────────┼─────────────┤    │
+│  │ 🥇 │ @JoshTeam   │ 12-3   │ 80%      │ +$285.50    │    │
+│  │ 🥈 │ @MikeTeam   │ 9-5    │ 64%      │ +$142.25    │    │
+│  │ 🥉 │ @SarahTeam  │ 8-6    │ 57%      │ +$67.00     │    │
+│  │ 4  │ @TomTeam    │ 7-7    │ 50%      │ -$12.50     │    │
+│  │ 5  │ @JoeTeam    │ 5-9    │ 36%      │ -$89.75     │    │
+│  │ 6  │ @DanTeam    │ 3-11   │ 21%      │ -$198.00    │    │
+│  └────┴─────────────┴────────┴──────────┴─────────────┘    │
+│                                                             │
+│  Total pot this season: $2,450                             │
+│  LeaguePay fees collected: $122.50                         │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Database Schema
+
+```prisma
+// ===========================================
+// SIDE BETS MODELS
+// ===========================================
+
+model SideBet {
+  id                String        @id @default(cuid())
+  
+  // League context
+  leagueId          String
+  league            League        @relation(fields: [leagueId], references: [id])
+  week              Int           // NFL week number
+  season            Int           // 2025, 2026, etc.
+  
+  // Participants
+  challengerId      String
+  challenger        User          @relation("BetChallenger", fields: [challengerId], references: [id])
+  challengerRosterId Int          // Their roster in this league
+  
+  opponentId        String
+  opponent          User          @relation("BetOpponent", fields: [opponentId], references: [id])
+  opponentRosterId  Int           // Their roster in this league
+  
+  // Bet terms
+  amount            Int           // Bet amount in cents
+  betType           BetType       @default(STRAIGHT_UP)
+  
+  // Spread details (if applicable)
+  spreadPoints      Float?        // Positive = challenger gives, negative = challenger receives
+  spreadFavored     SpreadFavored? // WHO is giving points
+  
+  // Over/under details (if applicable)
+  overUnderLine     Float?
+  overUnderPick     OverUnderPick?
+  
+  // Margin of victory (if applicable)
+  marginRequired    Float?
+  
+  // Status tracking
+  status            SideBetStatus @default(PENDING_RESPONSE)
+  
+  // Messaging
+  challengerMessage String?
+  opponentMessage   String?       // Counter message
+  
+  // Escrow / Payments
+  challengerPaymentId String?     // Stripe payment intent
+  challengerFunded    Boolean     @default(false)
+  opponentPaymentId   String?
+  opponentFunded      Boolean     @default(false)
+  
+  // Settlement
+  challengerScore   Float?        // Final score
+  opponentScore     Float?        // Final score
+  winnerId          String?       // Who won the bet
+  winner            User?         @relation("BetWinner", fields: [winnerId], references: [id])
+  
+  // Payout
+  payoutAmount      Int?          // Amount paid to winner (after fee)
+  feeAmount         Int?          // Platform fee collected
+  payoutTransferId  String?       // Stripe transfer ID
+  settledAt         DateTime?
+  
+  // Deadlines
+  expiresAt         DateTime      // When challenge expires if not accepted
+  locksAt           DateTime      // When bet locks (games start)
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  acceptedAt        DateTime?
+  declinedAt        DateTime?
+  
+  // Counter offers
+  counterOffers     SideBetCounter[]
+  
+  @@index([leagueId, week, season])
+  @@index([challengerId, status])
+  @@index([opponentId, status])
+}
+
+enum BetType {
+  STRAIGHT_UP       // Simple head-to-head
+  POINT_SPREAD      // With handicap
+  OVER_UNDER        // Combined score
+  MARGIN            // Win by X+ points
+  HIGHEST_PLAYER    // Best single player score
+}
+
+enum SpreadFavored {
+  CHALLENGER        // Challenger gives points
+  OPPONENT          // Opponent gives points
+}
+
+enum OverUnderPick {
+  OVER
+  UNDER
+}
+
+enum SideBetStatus {
+  PENDING_RESPONSE  // Waiting for opponent
+  COUNTERED         // Counter offer pending
+  ACCEPTED          // Both agreed, awaiting funding
+  FUNDED            // Both sides funded, awaiting lock
+  DECLINED          // Opponent declined
+  EXPIRED           // No response before deadline
+  LOCKED            // Games started, bet is live
+  SETTLED           // Completed, winner paid
+  CANCELLED         // Cancelled by mutual agreement
+  DISPUTED          // Manual review needed
+  REFUNDED          // Bet cancelled, funds returned
+}
+
+model SideBetCounter {
+  id                String        @id @default(cuid())
+  
+  sideBetId         String
+  sideBet           SideBet       @relation(fields: [sideBetId], references: [id])
+  
+  // Who made this counter
+  fromUserId        String
+  fromUser          User          @relation(fields: [fromUserId], references: [id])
+  
+  // Counter terms
+  amount            Int
+  betType           BetType
+  spreadPoints      Float?
+  spreadFavored     SpreadFavored?
+  message           String?
+  
+  // Response
+  status            CounterStatus @default(PENDING)
+  respondedAt       DateTime?
+  
+  createdAt         DateTime      @default(now())
+}
+
+enum CounterStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+// ===========================================
+// USER BETTING PREFERENCES (Not League Settings)
+// ===========================================
+
+model UserBettingPreferences {
+  id                  String        @id @default(cuid())
+  
+  userId              String        @unique
+  user                User          @relation(fields: [userId], references: [id])
+  
+  // Enable/disable
+  enabled             Boolean       @default(true)
+  
+  // Who can challenge
+  matchupOnly         Boolean       @default(true) // Only weekly opponents
+  
+  // Auto-decline threshold (null = no limit)
+  autoDeclineOver     Int?          // In cents
+  
+  // Notifications
+  pushNotifications   Boolean       @default(true)
+  emailNotifications  Boolean       @default(true)
+  weeklyRecap         Boolean       @default(true)
+  
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+}
+
+// ===========================================
+// VOLUME TRACKING FOR TIERED FEES
+// ===========================================
+
+model UserBettingVolume {
+  id                  String        @id @default(cuid())
+  
+  userId              String
+  user                User          @relation(fields: [userId], references: [id])
+  
+  // Rolling 30-day tracking
+  date                DateTime      @db.Date // Day of activity
+  volumeWagered       Int           // Amount wagered that day in cents
+  
+  @@unique([userId, date])
+  @@index([userId, date])
+}
+
+// Calculated at settlement time
+// SELECT SUM(volumeWagered) FROM UserBettingVolume 
+// WHERE userId = ? AND date >= NOW() - INTERVAL 30 DAY
+
+enum BettingTier {
+  BRONZE      // 5% - $0-500
+  SILVER      // 4% - $501-1500
+  GOLD        // 3% - $1501-3000
+  PLATINUM    // 2.5% - $3001-5000
+  DIAMOND     // 2% - $5001+
+}
+
+// Helper function
+// function getTierFromVolume(volumeCents: number): BettingTier {
+//   if (volumeCents >= 500100) return 'DIAMOND';    // $5,001+
+//   if (volumeCents >= 300100) return 'PLATINUM';   // $3,001+
+//   if (volumeCents >= 150100) return 'GOLD';       // $1,501+
+//   if (volumeCents >= 50100) return 'SILVER';      // $501+
+//   return 'BRONZE';
+// }
+// 
+// function getFeeRateFromTier(tier: BettingTier): number {
+//   switch (tier) {
+//     case 'DIAMOND': return 0.02;
+//     case 'PLATINUM': return 0.025;
+//     case 'GOLD': return 0.03;
+//     case 'SILVER': return 0.04;
+//     case 'BRONZE': return 0.05;
+//   }
+// }
+
+// ===========================================
+// ADDITIONS TO EXISTING MODELS
+// ===========================================
+
+// Add to User model
+model User {
+  // ... existing fields ...
+  
+  // Side bets
+  challengesSent      SideBet[]             @relation("BetChallenger")
+  challengesReceived  SideBet[]             @relation("BetOpponent")
+  betsWon             SideBet[]             @relation("BetWinner")
+  counterOffersMade   SideBetCounter[]
+  
+  // Betting preferences & volume
+  bettingPreferences  UserBettingPreferences?
+  bettingVolume       UserBettingVolume[]
+  
+  // Side bet stats (denormalized for fast queries)
+  sideBetRecord       String?               // "8-4" 
+  sideBetProfit       Int                   @default(0) // In cents, can be negative
+  currentBettingTier  BettingTier           @default(BRONZE)
+  rolling30DayVolume  Int                   @default(0) // Cached, updated on each bet
+}
+
+// Add to League model  
+model League {
+  // ... existing fields ...
+  
+  sideBets            SideBet[]
+  // Note: No sideBetSettings - betting is user-controlled, not league-controlled
+}
+```
+
+-----
+
+## API Routes
+
+### Challenge Management
+
+```typescript
+// POST /api/leagues/:leagueId/sidebets
+// Create new challenge
+interface CreateSideBetRequest {
+  opponentId: string;
+  week: number;
+  amount: number; // In cents
+  betType: BetType;
+  spreadPoints?: number;
+  spreadFavored?: 'CHALLENGER' | 'OPPONENT';
+  overUnderLine?: number;
+  overUnderPick?: 'OVER' | 'UNDER';
+  marginRequired?: number;
+  message?: string;
+}
+
+// GET /api/leagues/:leagueId/sidebets
+// List all bets for league (with filters)
+interface ListSideBetsQuery {
+  week?: number;
+  season?: number;
+  status?: SideBetStatus;
+  userId?: string; // Filter to specific user's bets
+}
+
+// GET /api/leagues/:leagueId/sidebets/:betId
+// Get single bet details
+
+// POST /api/leagues/:leagueId/sidebets/:betId/accept
+// Accept a challenge (triggers funding flow)
+
+// POST /api/leagues/:leagueId/sidebets/:betId/decline
+// Decline a challenge
+
+// POST /api/leagues/:leagueId/sidebets/:betId/counter
+// Send counter offer
+interface CounterOfferRequest {
+  amount: number;
+  betType: BetType;
+  spreadPoints?: number;
+  spreadFavored?: 'CHALLENGER' | 'OPPONENT';
+  message?: string;
+}
+
+// POST /api/leagues/:leagueId/sidebets/:betId/cancel
+// Cancel bet (both parties must agree, or before acceptance)
+```
+
+### Funding
+
+```typescript
+// POST /api/leagues/:leagueId/sidebets/:betId/fund
+// Create payment intent for user's side of bet
+// Returns Stripe client secret for checkout
+
+// POST /api/webhooks/stripe/sidebet-funded
+// Webhook handler when payment completes
+// Marks bet as funded, checks if both sides ready
+```
+
+### Settlement
+
+```typescript
+// POST /api/cron/settle-sidebets
+// Cron job that runs after each week's games
+// 1. Fetches final scores from Sleeper API
+// 2. Determines winners based on bet terms
+// 3. Calculates payouts (minus fees)
+// 4. Triggers Stripe transfers to winners
+// 5. Updates bet status to SETTLED
+
+// GET /api/leagues/:leagueId/sidebets/leaderboard
+// Get league side bet leaderboard
+interface LeaderboardResponse {
+  rankings: {
+    userId: string;
+    displayName: string;
+    record: string; // "8-4"
+    winRate: number;
+    profit: number;
+    totalWagered: number;
+  }[];
+  leagueTotals: {
+    totalPot: number;
+    feesCollected: number;
+  };
+}
+```
+
+### User Preferences
+
+```typescript
+// GET /api/users/me/betting-preferences
+// Get current user's betting preferences
+
+// PUT /api/users/me/betting-preferences
+// Update betting preferences
+interface UpdateBettingPreferencesRequest {
+  enabled?: boolean;
+  matchupOnly?: boolean;
+  autoDeclineOver?: number | null; // cents, null = no limit
+  pushNotifications?: boolean;
+  emailNotifications?: boolean;
+  weeklyRecap?: boolean;
+}
+
+// GET /api/users/me/betting-tier
+// Get current tier and progress to next
+interface BettingTierResponse {
+  currentTier: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND';
+  feeRate: number; // 0.05, 0.04, etc.
+  rolling30DayVolume: number; // cents
+  nextTier: string | null;
+  volumeToNextTier: number | null; // cents needed
+  tierHistory: {
+    date: string;
+    tier: string;
+  }[];
+}
+```
+
+### League View (Read-Only for Commissioners)
+
+```typescript
+// GET /api/leagues/:leagueId/sidebets/summary
+// Commissioner view of league betting activity (read-only)
+interface LeagueBettingSummaryResponse {
+  thisWeek: {
+    activeBets: number;
+    totalWagered: number;
+  };
+  season: {
+    totalBets: number;
+    totalVolume: number;
+    feesGenerated: number;
+  };
+  leaderboard: LeaderboardEntry[];
+}
+```
+
+-----
+
+## Settlement Logic
+
+### Determining Winners
+
+```typescript
+interface SettlementResult {
+  winnerId: string | null; // null = push
+  challengerScore: number;
+  opponentScore: number;
+  adjustedChallengerScore?: number;
+  adjustedOpponentScore?: number;
+  margin: number;
+}
+
+function settleSideBet(bet: SideBet, scores: WeeklyScores): SettlementResult {
+  const challengerScore = scores[bet.challengerRosterId];
+  const opponentScore = scores[bet.opponentRosterId];
+  
+  switch (bet.betType) {
+    case 'STRAIGHT_UP':
+      return settlestraightUp(challengerScore, opponentScore);
+    
+    case 'POINT_SPREAD':
+      return settleWithSpread(
+        challengerScore, 
+        opponentScore, 
+        bet.spreadPoints!, 
+        bet.spreadFavored!
+      );
+    
+    case 'OVER_UNDER':
+      return settleOverUnder(
+        challengerScore + opponentScore,
+        bet.overUnderLine!,
+        bet.overUnderPick!
+      );
+    
+    case 'MARGIN':
+      return settleMargin(
+        challengerScore,
+        opponentScore,
+        bet.marginRequired!
+      );
+    
+    // etc.
+  }
+}
+
+function settleWithSpread(
+  challengerScore: number,
+  opponentScore: number,
+  spread: number,
+  favored: SpreadFavored
+): SettlementResult {
+  let adjustedChallenger = challengerScore;
+  let adjustedOpponent = opponentScore;
+  
+  if (favored === 'CHALLENGER') {
+    // Challenger gives points (subtract from their score)
+    adjustedChallenger = challengerScore - spread;
+  } else {
+    // Opponent gives points (subtract from their score)
+    adjustedOpponent = opponentScore - spread;
+  }
+  
+  const margin = adjustedChallenger - adjustedOpponent;
+  
+  // Handle push (exact tie)
+  if (margin === 0) {
+    return {
+      winnerId: null, // Push - return both stakes
+      challengerScore,
+      opponentScore,
+      adjustedChallengerScore: adjustedChallenger,
+      adjustedOpponentScore: adjustedOpponent,
+      margin: 0,
+    };
+  }
+  
+  return {
+    winnerId: margin > 0 ? bet.challengerId : bet.opponentId,
+    challengerScore,
+    opponentScore,
+    adjustedChallengerScore: adjustedChallenger,
+    adjustedOpponentScore: adjustedOpponent,
+    margin,
+  };
+}
+```
+
+### Payout Calculation (with Tiered Fees)
+
+```typescript
+function calculatePayout(bet: SideBet, winnerId: string, winnerTier: BettingTier): PayoutResult {
+  const totalPot = bet.amount * 2; // Both sides
+  
+  // Get fee rate based on winner's tier
+  const feeRate = getFeeRateFromTier(winnerTier);
+  
+  // Fee only on winnings (the opponent's stake)
+  const winnings = bet.amount;
+  const fee = Math.round(winnings * feeRate);
+  
+  const payoutToWinner = totalPot - fee;
+  
+  return {
+    winnerId,
+    payoutAmount: payoutToWinner,
+    feeAmount: fee,
+    feeRate,
+    tier: winnerTier,
+  };
+}
+
+function getFeeRateFromTier(tier: BettingTier): number {
+  switch (tier) {
+    case 'DIAMOND': return 0.02;   // 2%
+    case 'PLATINUM': return 0.025; // 2.5%
+    case 'GOLD': return 0.03;      // 3%
+    case 'SILVER': return 0.04;    // 4%
+    case 'BRONZE': 
+    default: return 0.05;          // 5%
+  }
+}
+
+// Example: $50 bet, winner is GOLD tier (3%)
+// Total pot: $100
+// Fee: $50 × 3% = $1.50
+// Winner gets: $98.50 (their $50 back + $48.50 winnings)
+// LeaguePay fee: $1.50
+
+// Example: $50 bet, winner is BRONZE tier (5%)
+// Total pot: $100
+// Fee: $50 × 5% = $2.50
+// Winner gets: $97.50
+// LeaguePay fee: $2.50
+```
+
+**Key point:** The winner’s tier determines the fee, not the loser’s. This incentivizes volume.
+
+-----
+
+## Revenue Projections
+
+### Per-Bet Revenue (by Tier)
+
+|Bet Size|Bronze (5%)|Silver (4%)|Gold (3%)|Platinum (2.5%)|Diamond (2%)|
+|--------|-----------|-----------|---------|---------------|------------|
+|$25     |$1.25      |$1.00      |$0.75    |$0.63          |$0.50       |
+|$50     |$2.50      |$2.00      |$1.50    |$1.25          |$1.00       |
+|$100    |$5.00      |$4.00      |$3.00    |$2.50          |$2.00       |
+|$250    |$12.50     |$10.00     |$7.50    |$6.25          |$5.00       |
+|$500    |$25.00     |$20.00     |$15.00   |$12.50         |$10.00      |
+
+### Expected Tier Distribution
+
+Based on typical user behavior:
+
+|Tier    |% of Users|% of Volume|Blended Fee|
+|--------|----------|-----------|-----------|
+|Bronze  |60%       |25%        |5.0%       |
+|Silver  |25%       |30%        |4.0%       |
+|Gold    |10%       |25%        |3.0%       |
+|Platinum|4%        |12%        |2.5%       |
+|Diamond |1%        |8%         |2.0%       |
+
+**Blended effective fee rate: ~3.7%**
+
+(Heavy bettors get lower rates but drive more volume - net positive)
+
+### League-Level Revenue
+
+Assume 12-team league, 50% participation, 17-week season:
+
+```
+Active bettors: 6 teams
+Avg bets per bettor per week: 1.5
+Total bets per week: 9
+Avg bet size: $40
+
+Weekly volume: 9 × $40 = $360
+Weekly fees (3.7% blended): $13.32
+
+Season volume: $360 × 17 = $6,120
+Season fees per league: ~$226
+```
+
+### Platform-Level Revenue
+
+|Scale |Leagues w/ Betting|Season Volume|Fees (3.7%)|
+|------|------------------|-------------|-----------|
+|Early |100               |$612,000     |$22,644    |
+|Growth|1,000             |$6,120,000   |$226,440   |
+|Scale |10,000            |$61,200,000  |$2,264,400 |
+
+**This is pure margin** - Stripe fees are paid by the betting users, platform fee is clean revenue.
+
+### Why Tiered Fees Still Win
+
+Even at 2% for Diamond users:
+
+- They bet $5K+/month = $100+/month in fees from ONE user
+- They’re sticky - won’t leave for a competitor
+- They bring friends into leagues
+- Volume makes up for lower rate
+
+-----
+
+## Legal Considerations
+
+### Why This Is Likely OK
+
+1. **Private social betting** - Bets between known league members, not public
+1. **Skill-based contest** - Fantasy football has been ruled skill-based
+1. **No house edge** - Platform doesn’t bet against users, just facilitates
+1. **State-dependent** - Some states have explicit carve-outs for fantasy
+
+### Risk Mitigation
+
+1. **Geo-restrict** - Block states where social betting is unclear
+1. **League context** - Only allow bets within established fantasy leagues
+1. **Limits** - Reasonable bet caps ($100-500 max)
+1. **KYC** - Age verification via Stripe Connect
+1. **Terms of service** - Users acknowledge local law compliance
+
+### States to Watch
+
+- **Definitely OK:** Most states with fantasy sports exemptions
+- **Unclear:** WA, ID, MT (stricter gambling laws)
+- **Block for now:** States with pending legislation
+
+-----
+
+## Implementation Phases
+
+### Phase 1: MVP
+
+- Straight up bets only
+- Matchup opponents only
+- Manual funding (pay when accepting)
+- Basic challenge/accept/decline flow
+- Post-week settlement cron job
+
+### Phase 2: Enhanced Betting
+
+- Point spreads
+- Counter offers
+- Pre-funding escrow
+- Real-time score tracking during games
+- In-app notifications
+
+### Phase 3: Advanced Features
+
+- Over/under bets
+- Margin of victory
+- Highest player score
+- Season-long bet tracking
+- Leaderboards and stats
+
+### Phase 4: Social
+
+- Trash talk chat thread per bet
+- Bet history sharing
+- League betting recap emails
+- Achievement badges (“5-0 betting streak”)
+
+-----
+
+## Success Metrics
+
+### Engagement
+
+- % of leagues with side bets enabled
+- Avg bets per user per week
+- Challenge acceptance rate
+- Repeat betting rate
+
+### Revenue
+
+- Total betting volume
+- Fee revenue
+- Avg bet size
+- Revenue per active bettor
+
+### Health
+
+- Dispute rate
+- Refund rate
+- User complaints
+- Responsible gambling triggers

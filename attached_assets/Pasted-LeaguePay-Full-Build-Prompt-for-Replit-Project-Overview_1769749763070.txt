@@ -1,0 +1,50 @@
+LeaguePay - Full Build Prompt for Replit
+Project Overview
+Build LeaguePay - a fantasy sports payment platform that collects league dues upfront and automatically pays out winners. Think “LeagueSafe but modern” with direct API integration to Sleeper for automatic winner detection.
+Core value prop: Commissioners create a league, members pay before the season starts (or they’re locked out), and winners get paid automatically when the season ends.
+Domain: leaguepay.gg
+
+
+Tech Stack
+	∙	Framework: Next.js 14 (App Router)
+	∙	Language: TypeScript
+	∙	Database: PostgreSQL (use Replit’s built-in Postgres or Neon)
+	∙	ORM: Prisma
+	∙	Auth: Clerk
+	∙	Payments: Stripe Connect (Express accounts)
+	∙	Styling: Tailwind CSS + shadcn/ui
+	∙	Fantasy Data: Sleeper API (no auth)
+
+    Core User Flows
+Flow 1: Commissioner Creates League
+	1.	Commissioner signs in with Clerk
+	2.	Enters Sleeper league ID
+	3.	App fetches league name, rosters, members from Sleeper API
+	4.	Commissioner sets buy-in amount and payout structure (e.g., 70/20/10)
+	5.	League is created with status “COLLECTING”
+	6.	App generates unique payment link for each member
+Flow 2: Member Pays Buy-In
+	1.	Member receives link or visits league page
+	2.	Sees league info, buy-in amount, who has paid
+	3.	Clicks “Pay Now”
+	4.	Stripe Checkout/Elements collects payment
+	5.	Webhook confirms payment
+	6.	Member status updated to “PAID”
+	7.	Dashboard shows real-time payment progress
+Flow 3: Season Ends - Payout
+	1.	Commissioner clicks “Finalize Season”
+	2.	App fetches playoff bracket from Sleeper API
+	3.	Determines final standings (1st, 2nd, 3rd, etc.)
+	4.	Calculates payout amounts based on structure
+	5.	Winners who haven’t connected Stripe get prompted to onboard
+	6.	Commissioner reviews and confirms payouts
+	7.	App triggers Stripe transfers to each winner
+	8.	Everyone gets paid, league marked “COMPLETED”
+
+    Key Features for MVP
+	1.	Sleeper Import - Paste league ID, auto-populate everything
+	2.	Payment Tracking - Real-time dashboard of who’s paid
+	3.	Payment Links - Shareable links commissioners can send in group chats
+	4.	Auto-Standings - Pull final standings from Sleeper playoff bracket
+	5.	One-Click Payout - Commissioner approves, winners get paid
+	6.	Mobile-First UI - Most users will access from phones

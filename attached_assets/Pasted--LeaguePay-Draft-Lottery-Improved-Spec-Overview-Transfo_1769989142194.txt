@@ -1,0 +1,640 @@
+# LeaguePay Draft Lottery - Improved Spec
+
+## Overview
+
+Transform the draft lottery from a solo tool into a **live league event** that’s dramatic, shareable, and viral.
+
+**Core improvements:**
+
+1. Sleeper import (reduce friction)
+1. NBA-style envelope reveal mode (drama)
+1. Scheduled live events with watch party links
+1. Video game quality race animation
+1. Shareable results (image/video)
+
+-----
+
+## Entry Methods
+
+### Option 1: Sleeper Import (Primary)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  Import from Sleeper                                        │
+│                                                             │
+│  ┌─────────────────────────────────────┐                   │
+│  │ Enter Sleeper League ID             │  [Import]         │
+│  └─────────────────────────────────────┘                   │
+│                                                             │
+│  Don't know your league ID?                                │
+│  Open Sleeper → League Settings → League ID                │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**After import:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  ✓ Imported "Dynasty Bros" (12 teams)                      │
+│                                                             │
+│  1. Josh's Team                                            │
+│  2. Mike's Monsters                                        │
+│  3. Sarah's Squad                                          │
+│  ... (continues)                                           │
+│                                                             │
+│  [Edit Teams]  [Continue →]                                │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+### Option 2: Manual Entry (Fallback)
+
+Keep current manual entry for non-Sleeper leagues.
+
+-----
+
+## Lottery Modes
+
+```
+┌───────────┐  ┌───────────┐  ┌───────────┐  ┌───────────┐
+│    🎲     │  │    🎱     │  │    🎮     │  │    🎬     │
+│  Random   │  │  Lottery  │  │   Race    │  │  Reveal   │
+│           │  │           │  │           │  │   NEW     │
+└───────────┘  └───────────┘  └───────────┘  └───────────┘
+```
+
+|Mode       |Description                             |
+|-----------|----------------------------------------|
+|**Random** |Equal chance, instant result            |
+|**Lottery**|NBA-style weighted balls, animated draw |
+|**Race**   |Video game football race (100-yard dash)|
+|**Reveal** |NBA-style dramatic envelope reveal      |
+
+-----
+
+## Mode 1: NBA-Style Reveal (NEW)
+
+Maximum drama. This is the headliner.
+
+### The Experience Flow
+
+**1. Intro (5 seconds)**
+
+Screen goes dark. Dramatic music builds.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│                                                             │
+│                    🏈 DYNASTY BROS                          │
+│                                                             │
+│                   2025 DRAFT LOTTERY                        │
+│                                                             │
+│                    ● ● ● ● ● ● ● ● ● ● ● ●                 │
+│                    12 teams. 1 first pick.                 │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**2. Cards Display**
+
+All 12 face-down cards appear:
+
+```
+     ┌───┐ ┌───┐ ┌───┐ ┌───┐ ┌───┐ ┌───┐
+     │12 │ │11 │ │10 │ │ 9 │ │ 8 │ │ 7 │
+     │ ? │ │ ? │ │ ? │ │ ? │ │ ? │ │ ? │
+     └───┘ └───┘ └───┘ └───┘ └───┘ └───┘
+
+     ┌───┐ ┌───┐ ┌───┐ ┌───┐ ┌───┐ ┌───┐
+     │ 6 │ │ 5 │ │ 4 │ │ 3 │ │ 2 │ │ 1 │
+     │ ? │ │ ? │ │ ? │ │ ? │ │ ? │ │ ? │
+     └───┘ └───┘ └───┘ └───┘ └───┘ └───┘
+```
+
+**3. Sequential Reveal (12 → 1)**
+
+Starting with pick 12:
+
+```
+        With the 12th pick in the 2025 draft...
+
+                    ┌─────────┐
+                    │         │
+                    │   12    │
+                    │         │
+                    │    ?    │
+                    │         │
+                    └─────────┘
+
+                [ Card flipping... ]
+```
+
+Card flips with 3D animation:
+
+```
+        With the 12th pick in the 2025 draft...
+
+                    ┌─────────┐
+                    │         │
+                    │   12    │
+                    │         │
+                    │  JOSH   │
+                    │         │
+                    └─────────┘
+
+                   Josh's Team
+```
+
+**Sound:** Envelope open + subtle crowd reaction (cheers/groans)
+
+**4. Running Tracker**
+
+After each reveal, show progress:
+
+```
+  REVEALED:                          REMAINING:
+  #12 - Josh's Team                  • Mike's Monsters
+  #11 - Sarah's Squad                • Dan's Dominators
+  #10 - Pat's Powerhouse             • Chris's Crew
+                                     • Alex's Army
+```
+
+**5. Final Four Drama**
+
+Music intensifies. Stakes get higher.
+
+```
+                🔥 THE FINAL FOUR 🔥
+
+    One of these teams will get the #1 pick...
+
+    ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐
+    │  Mike   │ │   Dan   │ │  Chris  │ │  Alex   │
+    │  14.0%  │ │  14.0%  │ │  14.0%  │ │  12.5%  │
+    └─────────┘ └─────────┘ └─────────┘ └─────────┘
+```
+
+**6. #1 Pick Reveal**
+
+Maximum drama. Long pause before flip.
+
+```
+                🏆 THE #1 OVERALL PICK 🏆
+
+
+               ┌───────────────────┐
+               │                   │
+               │         1         │
+               │                   │
+               │         ?         │
+               │                   │
+               └───────────────────┘
+
+
+              [ Dramatic 3 second pause ]
+```
+
+Then:
+
+```
+                🏆 THE #1 OVERALL PICK 🏆
+
+
+               ┌───────────────────┐
+               │                   │
+               │         1         │
+               │                   │
+               │       MIKE        │
+               │                   │
+               └───────────────────┘
+
+
+              🎉 MIKE'S MONSTERS 🎉
+
+              [ Confetti explosion ]
+```
+
+**Sound:** Airhorn, crowd roar, confetti cannons, victory music
+
+-----
+
+## Mode 2: Video Game Race (Upgraded)
+
+### Current Problems
+
+- Choppy movement
+- Static sprites
+- No excitement
+- Feels like a toy
+
+### New Vision: Retro Bowl Meets Mario Kart
+
+**Visual Style:** Pixel art (Retro Bowl inspired)
+
+- Clean, charming, nostalgic
+- Forgiving art style
+- Easier to animate well
+
+**Field View:** Side-scrolling 100-yard dash
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░│
+│▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓│
+│                                                             │
+│   [G]  10   20   30   40   50   40   30   20   10   [G]    │
+│                                                             │
+│   🏃‍♂️  ←─ Mike                                              │
+│      🏃‍♂️  ←─ Sarah                                          │
+│         🏃‍♂️  ←─ Dan                                         │
+│   🏃‍♂️  ←─ Josh                                              │
+│                                                             │
+│▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓│
+│░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░│
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Runner Animations
+
+Each runner has fluid animations:
+
+|State          |Animation                                      |
+|---------------|-----------------------------------------------|
+|**Ready**      |Crouched at start, slight bounce               |
+|**Running**    |6-frame run cycle (legs pumping, arms swinging)|
+|**Sprinting**  |Faster cycle + motion blur effect              |
+|**Stumble**    |Trip animation, loses ground                   |
+|**Tackled**    |Gets hit, falls, recovers                      |
+|**Celebrating**|Arms up, jumping at finish                     |
+
+### Random Events (The Fun Part)
+
+Events trigger randomly throughout race:
+
+|Event             |Visual                     |Commentary          |Effect                   |
+|------------------|---------------------------|--------------------|-------------------------|
+|⚡ **Speed Boost** |Lightning bolt + dust cloud|“BURST OF SPEED!”   |Surges 10-15 yards       |
+|💥 **Tackle**      |Defender dives in          |“OH HE GOT HIT!”    |Loses 5-10 yards         |
+|🚩 **Flag**        |Yellow flag thrown         |“FLAG ON THE PLAY!” |Penalized 5 yards        |
+|🔥 **Breakaway**   |Fire trail                 |“HE’S GONE!”        |Clean run for 20 yards   |
+|📸 **Photo Finish**|Camera flash               |“TOO CLOSE TO CALL!”|Two runners neck-and-neck|
+
+### Live Commentary Banner
+
+Text appears at top during race:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  💬 "AND THEY'RE OFF! Mike takes an early lead!"           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+Commentary examples:
+
+- “AND THEY’RE OFF!”
+- “Mike pushes to the front!”
+- “OH! Dan gets ROCKED at the 30!”
+- “Sarah with a BURST of speed!”
+- “It’s going to be CLOSE!”
+- “MIKE CROSSES FIRST!”
+
+### Position Tracker
+
+Real-time leaderboard on side:
+
+```
+┌──────────────┐
+│  POSITIONS   │
+│              │
+│ 1. Mike  78yd│
+│ 2. Sarah 72yd│
+│ 3. Dan   65yd│
+│ 4. Josh  61yd│
+│ ...          │
+│12. Pat   23yd│
+└──────────────┘
+```
+
+### Finish Sequence
+
+1. **Slow-mo** as first runner approaches goal line
+1. **Freeze frame** at the moment of crossing
+1. **Winner celebration** animation (dance, fist pump)
+1. **Confetti burst**
+1. **Final standings reveal**
+
+### Sound Design
+
+|Sound                   |Trigger                |
+|------------------------|-----------------------|
+|Crowd ambience          |Background loop        |
+|Whistle                 |Race start             |
+|Footsteps               |Running (rhythmic loop)|
+|Whoosh                  |Speed boost            |
+|Impact thud             |Tackle                 |
+|Whistle + crowd groan   |Flag                   |
+|Crowd roar              |Lead change            |
+|Air horn + massive cheer|Winner crosses         |
+
+-----
+
+## Live Event System
+
+### Creating a Scheduled Lottery
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  When do you want to run the lottery?                      │
+│                                                             │
+│  ○ Run it now                                              │
+│  ● Schedule for later                                      │
+│                                                             │
+│     Date: [August 12, 2025      ▼]                        │
+│     Time: [8:00 PM              ▼]                        │
+│     Timezone: [Eastern          ▼]                        │
+│                                                             │
+│  [Create Event →]                                          │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Shareable Link Generated
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  ✓ Lottery Scheduled!                                      │
+│                                                             │
+│  🏈 Dynasty Bros 2025 Draft Lottery                        │
+│  📅 Tuesday, August 12 @ 8:00 PM ET                        │
+│  🎬 Mode: NBA-Style Reveal                                 │
+│                                                             │
+│  Share with your league:                                   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  leaguepay.gg/lottery/abc123                        │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Copy Link]  [Share to Twitter]  [Copy for Sleeper]      │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Pre-Written Message for Group Chat
+
+**[Copy for Sleeper]** generates:
+
+```
+🏈 DRAFT LOTTERY - TUESDAY 8PM ET 🏈
+
+Watch live as we determine the 2025 draft order!
+
+🔗 leaguepay.gg/lottery/abc123
+
+Don't miss it. Be there or get pick 12.
+```
+
+### Watch Party - Waiting Room
+
+When leaguemates open link before event:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│             🏈 DYNASTY BROS 2025 DRAFT LOTTERY             │
+│                                                             │
+│                      ⏰ STARTING IN:                        │
+│                                                             │
+│                    02 : 14 : 37                            │
+│                   hours  min   sec                         │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  👥 8 of 12 watching                                       │
+│                                                             │
+│  Mike ●  Sarah ●  Josh ●  Dan ●  Pat ●  Chris ●           │
+│  Alex ●  Tom ●  Sam ○  Ben ○  Jake ○  Ryan ○              │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  🎬 Mode: NBA-Style Reveal                                 │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Commissioner Controls
+
+Commissioner sees a “Start Now” button:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  👑 COMMISSIONER CONTROLS                                  │
+│                                                             │
+│  👥 10 of 12 watching                                      │
+│                                                             │
+│  [🚀 Start Lottery Now]                                    │
+│                                                             │
+│  or wait for auto-start in 00:02:37                       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Live Sync
+
+When commissioner clicks Start:
+
+- All viewers see **3… 2… 1…** countdown
+- Lottery runs in perfect sync for everyone
+- No one can skip ahead or see results early
+
+-----
+
+## Results & Sharing
+
+### Final Results Display
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│           🏈 DYNASTY BROS 2025 DRAFT ORDER 🏈               │
+│                                                             │
+│                     ┌───────────┐                          │
+│               #1    │   MIKE    │                          │
+│                     └───────────┘                          │
+│                                                             │
+│        ┌───────────┐           ┌───────────┐              │
+│   #2   │   SARAH   │     #3    │    DAN    │              │
+│        └───────────┘           └───────────┘              │
+│                                                             │
+│   #4 Josh    #5 Chris    #6 Pat    #7 Alex                │
+│   #8 Tom     #9 Sam      #10 Ben   #11 Jake               │
+│                       #12 Ryan                             │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  [📥 Download Image]  [🐦 Share to Twitter]  [🔗 Copy Link]│
+│                                                             │
+│  [🔄 Watch Replay]                                         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Auto-Generated Share Image
+
+Clean branded graphic:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│         🏈 DYNASTY BROS 2025 DRAFT ORDER                   │
+│                                                             │
+│         1. Mike's Monsters                                 │
+│         2. Sarah's Squad                                   │
+│         3. Dan's Dominators                                │
+│         4. Josh's Team                                     │
+│         5. Chris's Crew                                    │
+│         6. Pat's Powerhouse                                │
+│         7. Alex's Army                                     │
+│         8. Tom's Titans                                    │
+│         9. Sam's Savages                                   │
+│         10. Ben's Ballers                                  │
+│         11. Jake's Juggernauts                             │
+│         12. Ryan's Raiders                                 │
+│                                                             │
+│         ──────────────────────────────                     │
+│         Powered by LeaguePay                               │
+│         leaguepay.gg/lottery                               │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Video Clip (Future Feature)
+
+Auto-generate 15-30 second video of:
+
+- Final moments of race, or
+- Last 3 card reveals
+
+Shareable to Twitter, TikTok, group chats.
+
+-----
+
+## Technical Requirements
+
+### Animation (Race Mode)
+
+**Recommended:** Pixi.js or Phaser for canvas-based game graphics
+
+- 60fps smooth animation
+- Sprite sheet support
+- Particle effects (confetti, dust)
+
+### Real-Time Sync (Watch Party)
+
+**Recommended:** WebSocket (Socket.io or native)
+
+- Commissioner broadcasts “start” event
+- All clients receive and begin simultaneously
+- State sync for latecomers
+
+### Sprites Needed
+
+|Asset           |Frames   |Notes               |
+|----------------|---------|--------------------|
+|Runner idle     |2        |Crouched, ready     |
+|Runner run      |6-8      |Full run cycle      |
+|Runner sprint   |6-8      |Faster, motion blur |
+|Runner stumble  |4        |Trip and recover    |
+|Runner tackled  |6        |Get hit, fall, stand|
+|Runner celebrate|6        |Arms up, jumping    |
+|Tackler/defender|4        |Diving tackle       |
+|Speed boost FX  |4        |Lightning + dust    |
+|Flag            |3        |Yellow flag arc     |
+|Confetti        |Particles|End celebration     |
+
+### Audio Needed
+
+|Sound                |Use                |
+|---------------------|-------------------|
+|Crowd ambience (loop)|Background         |
+|Whistle (short)      |Race start, flags  |
+|Footsteps (loop)     |Running            |
+|Whoosh               |Speed boost        |
+|Impact/thud          |Tackle             |
+|Crowd roar           |Lead change, finish|
+|Air horn             |Winner             |
+|Envelope open        |Card reveal        |
+|Dramatic sting       |Tension moments    |
+|Victory fanfare      |#1 reveal          |
+
+-----
+
+## Cross-Sell After Lottery
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  Draft order is set! What's next for Dynasty Bros?         │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │                                                     │   │
+│  │  💰 Collect League Dues                            │   │
+│  │                                                     │   │
+│  │  Set up payments for your league. Collect          │   │
+│  │  multiple years. Instant payouts to winners.       │   │
+│  │                                                     │   │
+│  │  [Set Up Payments →]                               │   │
+│  │                                                     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Maybe Later]                                             │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Viral Loop
+
+```
+Commissioner imports league from Sleeper
+              ↓
+Schedules lottery for Tuesday 8pm
+              ↓
+Shares link in group chat
+              ↓
+11 leaguemates join watch party
+              ↓
+Everyone watches live (drama, reactions)
+              ↓
+Auto-generated results image shared to Twitter
+              ↓
+Someone else sees it → "How do I do this?"
+              ↓
+Repeat
+```
+
+-----
+
+## Build Priority
+
+|Priority|Feature                      |Effort|Impact                 |
+|--------|-----------------------------|------|-----------------------|
+|1       |Sleeper import               |Medium|High (friction)        |
+|2       |Live watch party + scheduling|Medium|Very High (multiplayer)|
+|3       |NBA reveal mode              |Medium|Very High (drama)      |
+|4       |Shareable results image      |Low   |High (viral)           |
+|5       |Sound effects                |Low   |Medium (polish)        |
+|6       |Video game race upgrade      |High  |High (wow factor)      |
+
+**MVP:** Sleeper import + NBA reveal + watch party + shareable image
+
+This alone makes it the best draft lottery tool available.

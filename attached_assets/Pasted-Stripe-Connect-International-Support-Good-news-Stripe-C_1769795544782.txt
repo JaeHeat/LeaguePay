@@ -1,0 +1,143 @@
+Stripe Connect International Support
+Good news: Stripe Connect already supports payouts to 40+ countries.
+
+What this means: A UK user can create a Stripe Express account, verify with UK ID, link a UK bank, and receive GBP payouts. No US ID required.
+
+Implementation Approach
+Multi-Currency Display
+
+// Store user's preferred currency
+model User {
+  // ... existing fields
+  displayCurrency  String  @default("USD") // USD, GBP, EUR, CAD, AUD
+  country          String  @default("US")
+}
+
+// Store league's base currency (set by commissioner)
+model League {
+  // ... existing fields
+  baseCurrency     String  @default("USD")
+}
+
+Display logic:
+	∙	League pot always stored in base currency (USD typically)
+	∙	Show converted amounts based on user’s preference
+	∙	Use real-time exchange rates (Stripe provides these, or use free API like exchangerate.host)
+
+// Example: UK user viewing a $100 USD buy-in
+const displayAmount = convertCurrency({
+  amount: 10000, // cents
+  from: 'USD',
+  to: user.displayCurrency, // 'GBP'
+});
+// Shows: "£79.50 (~$100 USD)"
+
+
+International Payouts
+Two scenarios:
+Scenario A: US-based league, international winner
+	∙	League collects in USD
+	∙	Winner in UK connects Stripe Express (UK)
+	∙	Stripe converts USD → GBP at payout
+	∙	Winner receives GBP in their UK bank
+	∙	Small FX fee (~1-2%) absorbed by winner or platform
+Scenario B: International league (e.g., UK-based)
+	∙	Commissioner sets league currency to GBP
+	∙	Members pay in GBP
+	∙	Payouts in GBP
+	∙	No conversion needed for UK winners
+	∙	US winners would receive USD (Stripe converts)
+
+
+Stripe Connect Express - International Onboarding
+
+// Create connected account for international user
+export async function createConnectedAccount(email: string, country: string) {
+  const account = await stripe.accounts.create({
+    type: 'express',
+    email,
+    country, // 'GB', 'CA', 'AU', etc.
+    capabilities: {
+      transfers: { requested: true },
+    },
+  });
+  return account;
+}
+
+
+Stripe handles:
+	∙	Local ID verification (UK passport, Canadian driver’s license, etc.)
+	∙	Local bank account linking
+	∙	Tax compliance for that country
+	∙	Currency conversion
+
+model User {
+  id               String   @id @default(cuid())
+  // ... existing fields
+  country          String   @default("US")
+  displayCurrency  String   @default("USD")
+  stripeAccountCountry String? // Country of their Stripe Connect account
+}
+
+model League {
+  id               String   @id @default(cuid())
+  // ... existing fields
+  baseCurrency     String   @default("USD") // League's operating currency
+  allowedCountries String[] @default(["US"]) // Which countries can join
+  // Empty array = all supported countries allowed
+}
+
+model ExchangeRateCache {
+  id        String   @id @default(cuid())
+  fromCurrency String
+  toCurrency   String
+  rate         Float
+  fetchedAt    DateTime @default(now())
+  
+  @@unique([fromCurrency, toCurrency])
+}
+
+
+UX Flow for International Users
+1. Sign Up
+
+"Select your country"
+→ [Dropdown: US, UK, Canada, Australia, Germany, ...]
+
+"Preferred currency for display"
+→ [Auto-selected based on country, can override]
+
+
+2. Joining a League
+
+League: "Dynasty Bros 2025"
+Buy-in: $150 USD
+        (≈ £119 GBP at current rate)
+
+[Pay Now - £119]
+
+3. Receiving Payout
+Congratulations! You won 1st place.
+
+Your payout: $1,050 USD
+Converted amount: ~£835 GBP (rate locked at payout)
+
+[Connect UK Bank Account to Receive Funds]
+→ Stripe Express onboarding (UK flow)
+
+Fees & Transparency
+Be upfront about FX:
+
+Payout breakdown:
+Prize: $1,050.00 USD
+Platform fee (2%): -$21.00
+Stripe payout fee: -$2.63
+FX conversion (1.5%): -$15.41
+━━━━━━━━━━━━━━━━━━━━━
+You receive: £803.20 GBP
+
+
+Marketing Angle
+This is a huge selling point:
+“LeaguePay works worldwide.”
+Commissioners in the UK, Canada, and Australia - stop getting locked out of your own money. LeaguePay lets international players join US leagues and get paid in their local currency. No US ID required.

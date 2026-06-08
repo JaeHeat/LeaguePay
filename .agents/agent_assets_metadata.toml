@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "lEbTevw2a-qhcYOm0SC1P"
+uri = "file://client/public/og-image.png"
+type = "image"
+title = "leaguepay og social card"

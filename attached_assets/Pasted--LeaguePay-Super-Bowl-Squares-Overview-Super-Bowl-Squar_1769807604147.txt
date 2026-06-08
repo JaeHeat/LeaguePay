@@ -1,0 +1,1025 @@
+# LeaguePay Super Bowl Squares
+
+## Overview
+
+Super Bowl Squares is the classic party pool: 10x10 grid, 100 squares, winners determined by the last digit of each team’s score at the end of each quarter. Simple, social, and everyone has a chance.
+
+**Fee:** 5% of pot
+
+-----
+
+## How It Works
+
+1. Commissioner creates a grid and sets price per square
+1. Players buy squares (pick their own or get randomly assigned)
+1. Once grid is full, numbers 0-9 are randomly assigned to rows and columns
+1. At the end of each quarter, the square matching the last digit of each team’s score wins
+1. Payouts distributed automatically
+
+**Example:**
+
+- End of Q1: Chiefs 7, Eagles 3
+- Winning square: Column 7, Row 3
+- Whoever owns that square wins the Q1 prize
+
+-----
+
+## Create Grid Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  CREATE SUPER BOWL SQUARES                                  │
+│                                                             │
+│  Grid name                                                 │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Office Super Bowl 2026                              │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Price per square                                          │
+│  ┌──────────┐                                              │
+│  │ $10      │  Total pot: $1,000                          │
+│  └──────────┘  Your fee (5%): $50                         │
+│                Prize pool: $950                            │
+│                                                             │
+│  Squares per person                                        │
+│  ○ Unlimited                                               │
+│  ● Max: [ 10 ] squares per person                         │
+│                                                             │
+│  How are squares assigned?                                 │
+│  ● Players pick their squares                             │
+│  ○ Random assignment when purchased                        │
+│                                                             │
+│  Entry deadline                                            │
+│  ○ When grid is full                                       │
+│  ● Kickoff (Sun Feb 9, 6:30pm ET)                         │
+│  ○ Custom: [____________]                                  │
+│                                                             │
+│  [Continue →]                                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Payout Structure
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  PAYOUT STRUCTURE                                           │
+│                                                             │
+│  Prize pool: $950                                          │
+│                                                             │
+│  Standard payouts                                          │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Q1:    [ 20 ]%    $190                             │   │
+│  │  Q2:    [ 20 ]%    $190   (Halftime)                │   │
+│  │  Q3:    [ 20 ]%    $190                             │   │
+│  │  Final: [ 40 ]%    $380                             │   │
+│  │                    ─────                             │   │
+│  │  Total: 100%       $950                             │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Presets: [20/20/20/40] [25/25/25/25] [10/20/30/40]       │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Reverse payouts (optional)                                │
+│  [ ] Enable reverse payouts                                │
+│                                                             │
+│  Pays out on the LOSING team's last digit too.            │
+│  Example: Chiefs 17, Eagles 13 → Normal wins on 7-3,      │
+│  Reverse wins on 3-7.                                      │
+│                                                             │
+│  If enabled, split each quarter's prize:                   │
+│  Normal: [75]%  |  Reverse: [25]%                         │
+│                                                             │
+│  [← Back]                        [Create Grid →]           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Square Selection
+
+### Player Picks Their Squares
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  OFFICE SUPER BOWL 2026                    67/100 sold     │
+│                                                             │
+│  CHIEFS vs EAGLES | Sun Feb 9, 6:30pm ET                   │
+│  $10/square | Max 10 per person | You own: 4               │
+│                                                             │
+│  Tap squares to select (numbers assigned after grid fills) │
+│                                                             │
+│               E A G L E S                                  │
+│         ?  ?  ?  ?  ?  ?  ?  ?  ?  ?                       │
+│       ┌─────────────────────────────────────┐              │
+│    ?  │ 🟦 🟦 ⬜ 👤 ⬜ 🟦 ⬜ ⬜ 👤 ⬜ │              │
+│    ?  │ ⬜ 👤 🟦 ⬜ ⬜ ⬜ 🟦 ⬜ ⬜ 🟦 │              │
+│ C  ?  │ ⬜ ⬜ ⬜ 🟦 ⬜ 👤 ⬜ 🟦 ⬜ ⬜ │              │
+│ H  ?  │ 🟦 ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ 🟦 ⬜ │              │
+│ I  ?  │ ⬜ 🟦 ⬜ ⬜ 🟦 ⬜ ⬜ ⬜ ⬜ ⬜ │              │
+│ E  ?  │ ⬜ ⬜ ⬜ ⬜ ⬜ 🟦 ⬜ ⬜ ⬜ 🟦 │              │
+│ F  ?  │ 🟦 ⬜ 🟦 ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ │              │
+│ S  ?  │ ⬜ ⬜ ⬜ 🟦 ⬜ ⬜ 🟦 ⬜ 🟦 ⬜ │              │
+│    ?  │ ⬜ 🟦 ⬜ ⬜ 🟦 ⬜ ⬜ ⬜ ⬜ ⬜ │              │
+│    ?  │ ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ ⬜ 🟦 ⬜ 🟦 │              │
+│       └─────────────────────────────────────┘              │
+│                                                             │
+│  🟦 Taken   ⬜ Available   👤 Yours   🟨 Selected          │
+│                                                             │
+│  Selected: 2 squares                                       │
+│  Total: $20                                                │
+│                                                             │
+│  [Buy 2 Squares - $20]                                     │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Random Assignment
+
+If commissioner chooses random assignment:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  OFFICE SUPER BOWL 2026                    67/100 sold     │
+│                                                             │
+│  CHIEFS vs EAGLES | Sun Feb 9, 6:30pm ET                   │
+│  $10/square | Max 10 per person | You own: 4               │
+│                                                             │
+│  Squares are randomly assigned when you buy.               │
+│                                                             │
+│  How many squares do you want?                             │
+│                                                             │
+│       [ - ]    6    [ + ]                                  │
+│                                                             │
+│  Total: $60                                                │
+│  You can buy up to 6 more (max 10 per person)             │
+│                                                             │
+│  [Buy 6 Random Squares - $60]                              │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Your current squares:                                     │
+│  • Row 2, Col 5                                            │
+│  • Row 4, Col 1                                            │
+│  • Row 7, Col 8                                            │
+│  • Row 9, Col 3                                            │
+│                                                             │
+│  (Numbers will be assigned when grid fills)                │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Number Assignment
+
+Numbers are assigned randomly after:
+
+1. Grid is full (100 squares sold), OR
+1. Entry deadline passes (if set)
+
+### Assignment Animation
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🎰 ASSIGNING NUMBERS...                                    │
+│                                                             │
+│               E A G L E S                                  │
+│         3  7  1  9  0  4  8  2  6  5                       │
+│       ┌─────────────────────────────────────┐              │
+│    2  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│    8  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ C  5  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ H  0  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ I  9  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ E  1  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ F  4  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│ S  6  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│    3  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│    7  │ ██ ██ ██ ██ ██ ██ ██ ██ ██ ██ │              │
+│       └─────────────────────────────────────┘              │
+│                                                             │
+│  Numbers locked! Good luck! 🍀                             │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Post-Assignment View
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  OFFICE SUPER BOWL 2026                     NUMBERS SET    │
+│                                                             │
+│  CHIEFS vs EAGLES | Sun Feb 9, 6:30pm ET                   │
+│  Prize pool: $950                                          │
+│                                                             │
+│               E A G L E S                                  │
+│         3  7  1  9  0  4  8  2  6  5                       │
+│       ┌─────────────────────────────────────┐              │
+│    2  │ TM BK JS 👤 MM TM AL BK JS MM │              │
+│    8  │ AL 👤 TM JS BK MM TM AL BK TM │              │
+│ C  5  │ BK JS AL TM MM 👤 BK TM AL JS │              │
+│ H  0  │ TM AL BK MM JS TM AL BK 👤 MM │              │
+│ I  9  │ JS TM MM BK AL TM JS MM AL BK │              │
+│ E  1  │ MM BK JS AL TM BK MM TM JS AL │              │
+│ F  4  │ TM JS 👤 BK MM AL TM JS BK MM │              │
+│ S  6  │ AL MM TM JS BK TM AL 👤 MM JS │              │
+│    3  │ BK TM JS MM AL JS BK TM MM AL │              │
+│    7  │ JS AL MM TM BK MM JS AL TM 👤 │              │
+│       └─────────────────────────────────────┘              │
+│                                                             │
+│  👤 = Your squares (5 total)                               │
+│                                                             │
+│  YOUR SQUARES:                                             │
+│  • Chiefs 2, Eagles 9  →  Score ends in 2-9               │
+│  • Chiefs 8, Eagles 7  →  Score ends in 8-7               │
+│  • Chiefs 5, Eagles 4  →  Score ends in 5-4               │
+│  • Chiefs 0, Eagles 6  →  Score ends in 0-6               │
+│  • Chiefs 4, Eagles 1  →  Score ends in 4-1               │
+│                                                             │
+│  Best squares to have: 0-0, 7-0, 0-7, 7-7, 0-3, 3-0       │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Live Game View
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏈 SUPER BOWL LX - LIVE                      Q3 5:42      │
+│                                                             │
+│  CHIEFS 17  -  EAGLES 13                                   │
+│                                                             │
+│  Current winning square: Chiefs 7, Eagles 3                │
+│  Owner: @Mike                                              │
+│  Q3 Prize: $190                                            │
+│                                                             │
+│               E A G L E S                                  │
+│         3  7  1  9  0  4  8  2  6  5                       │
+│       ┌─────────────────────────────────────┐              │
+│    2  │    🏆                              │  PAYOUTS     │
+│    8  │       Q1                            │              │
+│ C  5  │                                     │  Q1: $190   │
+│ H  0  │                                     │  @Sarah     │
+│ I  9  │                                     │  (7-0) ✓    │
+│ E  1  │          Q2                         │              │
+│ F  4  │                                     │  Q2: $190   │
+│ S  6  │                                     │  @Josh      │
+│    3  │                         ★           │  (4-3) ✓    │
+│    7  │ ★                                   │              │
+│       └─────────────────────────────────────┘  Q3: $190   │
+│                                                  @Mike     │
+│  🏆 = Q1 winner (7-0)                           (7-3) ⏳   │
+│  Q2 = Q2 winner (4-3)                                      │
+│  ★ = Current (7-3)                             Final: $380 │
+│                                                  TBD       │
+│  [Share Grid]  [View Full Standings]                       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Payout Settlement
+
+Payouts are automatic after game ends.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏆 FINAL RESULTS                                           │
+│                                                             │
+│  CHIEFS 31  -  EAGLES 27                                   │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  Q1 (Chiefs 7, Eagles 3)                                   │
+│  Winner: @Sarah (square 7-3)                               │
+│  Prize: $190 ✓ Paid                                        │
+│                                                             │
+│  Q2 (Chiefs 14, Eagles 13)                                 │
+│  Winner: @Josh (square 4-3)                                │
+│  Prize: $190 ✓ Paid                                        │
+│                                                             │
+│  Q3 (Chiefs 17, Eagles 20)                                 │
+│  Winner: @Mike (square 7-0)                                │
+│  Prize: $190 ✓ Paid                                        │
+│                                                             │
+│  Final (Chiefs 31, Eagles 27)                              │
+│  Winner: @You! 🎉 (square 1-7)                             │
+│  Prize: $380 ✓ Paid                                        │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  YOUR WINNINGS: $380                                       │
+│                                                             │
+│  [View Payout]  [Share Results]                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Edge Cases
+
+### Grid Not Full by Kickoff
+
+If deadline passes with unsold squares:
+
+**Option A: Commissioner buys remaining**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ GRID NOT FULL                                           │
+│                                                             │
+│  Entry deadline passed with 23 unsold squares.             │
+│                                                             │
+│  Options:                                                   │
+│                                                             │
+│  ○ Buy remaining squares yourself ($230)                   │
+│    You'll own them and can win prizes.                    │
+│                                                             │
+│  ○ Reduce grid size                                        │
+│    Convert to 77-square pool. Prizes reduced              │
+│    proportionally. All buyers notified.                   │
+│                                                             │
+│  ○ Cancel and refund all                                   │
+│    Full refunds to all participants.                      │
+│                                                             │
+│  [Choose Option]                                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Option B: Proportional payout**
+Pool runs with fewer squares, prizes adjusted.
+
+### Same Person Wins Multiple Quarters
+
+No issue - they just get multiple payouts.
+
+### Tie Game at End of Regulation
+
+If game goes to OT, final score = end of OT score (not end of Q4).
+
+### Numbers Result in Same Square Winning Multiple Times
+
+Possible (e.g., score is 14-7 at halftime, 21-14 at end of Q3). Same owner gets paid twice. That’s the luck of the draw.
+
+-----
+
+## Commissioner Controls
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MANAGE GRID - Office Super Bowl 2026                      │
+│                                                             │
+│  Status: Selling (67/100)                                  │
+│  Prize pool: $950                                          │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Actions                                                   │
+│                                                             │
+│  [View Grid]                                               │
+│  [Copy Invite Link]                                        │
+│  [Send Reminders] → Email/text unsold square nudges       │
+│  [Download Grid PDF] → Printable version for parties      │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Manual Adjustments                                        │
+│                                                             │
+│  [Assign Square Manually]                                  │
+│    For cash payments or special cases                     │
+│                                                             │
+│  [Remove Participant]                                      │
+│    Refund their squares, make available again             │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Danger Zone                                               │
+│                                                             │
+│  [Cancel Grid & Refund All]                                │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model SquaresGrid {
+  id                String        @id @default(cuid())
+  
+  // Basic info
+  name              String
+  status            GridStatus    @default(OPEN)
+  
+  // Creator
+  creatorId         String
+  creator           User          @relation(fields: [creatorId], references: [id])
+  
+  // Game info
+  homeTeam          String        // "Chiefs"
+  awayTeam          String        // "Eagles"
+  gameDate          DateTime
+  
+  // Pricing
+  pricePerSquare    Int           // cents
+  maxPerPerson      Int?          // null = unlimited
+  platformFeePercent Float        @default(5.0)
+  
+  // Settings
+  assignmentType    AssignmentType @default(PLAYER_PICK)
+  entryDeadline     DateTime?
+  
+  // Numbers (null until assigned)
+  homeNumbers       Int[]         // [0-9] shuffled for rows
+  awayNumbers       Int[]         // [0-9] shuffled for columns
+  numbersAssignedAt DateTime?
+  
+  // Payout structure (percentages, must sum to 100)
+  q1Payout          Int           @default(20)
+  q2Payout          Int           @default(20)
+  q3Payout          Int           @default(20)
+  finalPayout       Int           @default(40)
+  
+  // Reverse payouts
+  reverseEnabled    Boolean       @default(false)
+  reversePercent    Int?          // e.g., 25 = 25% of each quarter to reverse
+  
+  // Scores (updated live)
+  q1HomeScore       Int?
+  q1AwayScore       Int?
+  q2HomeScore       Int?
+  q2AwayScore       Int?
+  q3HomeScore       Int?
+  q3AwayScore       Int?
+  finalHomeScore    Int?
+  finalAwayScore    Int?
+  
+  // Timestamps
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  completedAt       DateTime?
+  
+  // Relations
+  squares           Square[]
+  payouts           SquaresPayout[]
+  
+  @@index([status])
+  @@index([creatorId])
+}
+
+enum GridStatus {
+  DRAFT             // Being configured
+  OPEN              // Accepting purchases
+  LOCKED            // Numbers assigned, game not started
+  LIVE              // Game in progress
+  COMPLETED         // Game over, payouts sent
+  CANCELLED
+}
+
+enum AssignmentType {
+  PLAYER_PICK       // Players choose their squares
+  RANDOM            // Random assignment on purchase
+}
+
+model Square {
+  id                String        @id @default(cuid())
+  
+  gridId            String
+  grid              SquaresGrid   @relation(fields: [gridId], references: [id])
+  
+  // Position (0-9 for each axis)
+  row               Int           // 0-9 (home team axis)
+  col               Int           // 0-9 (away team axis)
+  
+  // Owner (null if unsold)
+  userId            String?
+  user              User?         @relation(fields: [userId], references: [id])
+  
+  // Purchase info
+  purchasedAt       DateTime?
+  stripePaymentId   String?
+  
+  // Assigned numbers (filled after numbersAssignedAt)
+  homeNumber        Int?          // 0-9
+  awayNumber        Int?          // 0-9
+  
+  @@unique([gridId, row, col])
+  @@index([gridId, userId])
+}
+
+model SquaresPayout {
+  id                String        @id @default(cuid())
+  
+  gridId            String
+  grid              SquaresGrid   @relation(fields: [gridId], references: [id])
+  
+  // Which quarter
+  quarter           Quarter
+  isReverse         Boolean       @default(false)
+  
+  // Winning square
+  winningRow        Int
+  winningCol        Int
+  homeScore         Int
+  awayScore         Int
+  
+  // Winner
+  userId            String
+  user              User          @relation(fields: [userId], references: [id])
+  
+  // Payout
+  amount            Int           // cents
+  status            PayoutStatus  @default(PENDING)
+  stripePayoutId    String?
+  
+  paidAt            DateTime?
+  
+  @@unique([gridId, quarter, isReverse])
+}
+
+enum Quarter {
+  Q1
+  Q2
+  Q3
+  FINAL
+}
+```
+
+-----
+
+## API Routes
+
+```typescript
+// POST /api/squares/grids
+// Create a new squares grid
+interface CreateGridRequest {
+  name: string;
+  homeTeam: string;
+  awayTeam: string;
+  gameDate: string;
+  pricePerSquare: number;
+  maxPerPerson?: number;
+  assignmentType: 'PLAYER_PICK' | 'RANDOM';
+  entryDeadline?: string;
+  q1Payout: number;
+  q2Payout: number;
+  q3Payout: number;
+  finalPayout: number;
+  reverseEnabled?: boolean;
+  reversePercent?: number;
+}
+
+// GET /api/squares/grids/:id
+// Get grid details with squares
+interface GridResponse {
+  grid: SquaresGrid;
+  squares: {
+    row: number;
+    col: number;
+    userId: string | null;
+    userName: string | null;
+    homeNumber: number | null;
+    awayNumber: number | null;
+  }[];
+  stats: {
+    sold: number;
+    available: number;
+    totalPot: number;
+    prizePool: number;
+  };
+  userSquares: {
+    row: number;
+    col: number;
+    homeNumber: number | null;
+    awayNumber: number | null;
+  }[];
+}
+
+// POST /api/squares/grids/:id/purchase
+// Buy squares
+interface PurchaseRequest {
+  // For PLAYER_PICK
+  squares?: { row: number; col: number }[];
+  // For RANDOM
+  count?: number;
+}
+
+// POST /api/squares/grids/:id/assign-numbers
+// Manually trigger number assignment (commissioner only)
+
+// POST /api/squares/grids/:id/update-score
+// Update live scores (webhook from sports data API or manual)
+interface UpdateScoreRequest {
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'FINAL';
+  homeScore: number;
+  awayScore: number;
+}
+
+// GET /api/squares/grids/:id/results
+// Get game results and payouts
+interface ResultsResponse {
+  scores: {
+    q1: { home: number; away: number } | null;
+    q2: { home: number; away: number } | null;
+    q3: { home: number; away: number } | null;
+    final: { home: number; away: number } | null;
+  };
+  payouts: {
+    quarter: string;
+    isReverse: boolean;
+    winningSquare: { row: number; col: number };
+    winner: { id: string; name: string };
+    amount: number;
+    status: string;
+  }[];
+}
+```
+
+-----
+
+## Shareable Grid Image
+
+Generate a clean image for sharing to group chats.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│         OFFICE SUPER BOWL 2026                             │
+│         Chiefs vs Eagles | Feb 9                           │
+│                                                             │
+│                   E A G L E S                              │
+│             3  7  1  9  0  4  8  2  6  5                   │
+│           ┌─────────────────────────────────┐              │
+│        2  │ TM BK JS ME MM TM AL BK JS MM │              │
+│        8  │ AL JO TM JS BK MM TM AL BK TM │              │
+│     C  5  │ BK JS AL TM MM SA BK TM AL JS │              │
+│     H  0  │ TM AL BK MM JS TM AL BK DA MM │              │
+│     I  9  │ JS TM MM BK AL TM JS MM AL BK │              │
+│     E  1  │ MM BK JS AL TM BK MM TM JS AL │              │
+│     F  4  │ TM JS LI BK MM AL TM JS BK MM │              │
+│     S  6  │ AL MM TM JS BK TM AL JO MM JS │              │
+│        3  │ BK TM JS MM AL JS BK TM MM AL │              │
+│        7  │ JS AL MM TM BK MM JS AL TM SA │              │
+│           └─────────────────────────────────┘              │
+│                                                             │
+│         Q1: 20% | Q2: 20% | Q3: 20% | Final: 40%          │
+│         Prize Pool: $950                                   │
+│                                                             │
+│         leaguepay.gg/squares/abc123                        │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Live Score Integration
+
+### Auto-Score Updates
+
+Pull live scores automatically and trigger payouts at end of each quarter.
+
+**Data Source Options:**
+
+|Provider             |Cost    |Reliability|Notes                    |
+|---------------------|--------|-----------|-------------------------|
+|ESPN API (unofficial)|Free    |Medium     |Undocumented, could break|
+|SportsDataIO         |~$50/mo |High       |Official NFL data        |
+|API-Football         |~$30/mo |High       |Good for one-off events  |
+|Sportradar           |~$500/mo|Very High  |Overkill for MVP         |
+
+**Recommendation:** Use ESPN unofficial API for MVP (free), with manual fallback. It’s one game - doesn’t need enterprise infrastructure.
+
+### Implementation
+
+**Polling Service:**
+
+```typescript
+// Poll every 30 seconds during game window
+const POLL_INTERVAL = 30_000;
+
+interface GameState {
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4' | 'OT' | 'FINAL';
+  homeScore: number;
+  awayScore: number;
+  clock: string;
+  isActive: boolean;
+}
+
+async function pollGameScore(gameId: string): Promise<GameState> {
+  // ESPN unofficial endpoint (example)
+  const response = await fetch(
+    `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard/${gameId}`
+  );
+  const data = await response.json();
+  
+  const competition = data.competitions[0];
+  const status = competition.status;
+  
+  return {
+    quarter: mapQuarter(status.period, status.type.completed),
+    homeScore: parseInt(competition.competitors[0].score),
+    awayScore: parseInt(competition.competitors[1].score),
+    clock: status.displayClock,
+    isActive: status.type.state === 'in'
+  };
+}
+
+function mapQuarter(period: number, isCompleted: boolean): string {
+  if (isCompleted) return 'FINAL';
+  if (period > 4) return 'OT';
+  return `Q${period}`;
+}
+```
+
+**Quarter End Detection:**
+
+```typescript
+interface QuarterTracker {
+  lastQuarter: string;
+  q1Score: { home: number; away: number } | null;
+  q2Score: { home: number; away: number } | null;
+  q3Score: { home: number; away: number } | null;
+  finalScore: { home: number; away: number } | null;
+}
+
+async function checkForQuarterEnd(
+  gridId: string,
+  currentState: GameState,
+  tracker: QuarterTracker
+): Promise<void> {
+  
+  // Detect quarter transition
+  if (currentState.quarter !== tracker.lastQuarter) {
+    const endedQuarter = tracker.lastQuarter;
+    
+    // Record score at end of that quarter
+    const score = {
+      home: currentState.homeScore,
+      away: currentState.awayScore
+    };
+    
+    switch (endedQuarter) {
+      case 'Q1':
+        if (!tracker.q1Score) {
+          tracker.q1Score = score;
+          await processQuarterPayout(gridId, 'Q1', score);
+        }
+        break;
+      case 'Q2':
+        if (!tracker.q2Score) {
+          tracker.q2Score = score;
+          await processQuarterPayout(gridId, 'Q2', score);
+        }
+        break;
+      case 'Q3':
+        if (!tracker.q3Score) {
+          tracker.q3Score = score;
+          await processQuarterPayout(gridId, 'Q3', score);
+        }
+        break;
+      case 'Q4':
+      case 'OT':
+        if (currentState.quarter === 'FINAL' && !tracker.finalScore) {
+          tracker.finalScore = score;
+          await processQuarterPayout(gridId, 'FINAL', score);
+        }
+        break;
+    }
+    
+    tracker.lastQuarter = currentState.quarter;
+  }
+}
+```
+
+**Auto-Payout Trigger:**
+
+```typescript
+async function processQuarterPayout(
+  gridId: string,
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'FINAL',
+  score: { home: number; away: number }
+): Promise<void> {
+  
+  const grid = await getGrid(gridId);
+  
+  // Get last digit of each score
+  const homeDigit = score.home % 10;
+  const awayDigit = score.away % 10;
+  
+  // Find winning square
+  const winningSquare = await findSquare(gridId, homeDigit, awayDigit);
+  
+  if (!winningSquare || !winningSquare.userId) {
+    console.error(`No owner for winning square ${homeDigit}-${awayDigit}`);
+    return;
+  }
+  
+  // Calculate payout amount
+  const prizePool = grid.totalPot * (1 - grid.platformFeePercent / 100);
+  const quarterPercent = getQuarterPercent(grid, quarter);
+  const payoutAmount = Math.round(prizePool * quarterPercent / 100);
+  
+  // Create payout record
+  await createPayout({
+    gridId,
+    quarter,
+    isReverse: false,
+    winningRow: homeDigit,
+    winningCol: awayDigit,
+    homeScore: score.home,
+    awayScore: score.away,
+    userId: winningSquare.userId,
+    amount: payoutAmount
+  });
+  
+  // Process reverse payout if enabled
+  if (grid.reverseEnabled) {
+    const reverseSquare = await findSquare(gridId, awayDigit, homeDigit);
+    if (reverseSquare?.userId) {
+      const reverseAmount = Math.round(
+        prizePool * quarterPercent / 100 * (grid.reversePercent / 100)
+      );
+      await createPayout({
+        gridId,
+        quarter,
+        isReverse: true,
+        winningRow: awayDigit,
+        winningCol: homeDigit,
+        homeScore: score.home,
+        awayScore: score.away,
+        userId: reverseSquare.userId,
+        amount: reverseAmount
+      });
+    }
+  }
+  
+  // Send winner notification
+  await notifyWinner(winningSquare.userId, grid, quarter, payoutAmount);
+  
+  // Update grid with scores
+  await updateGridScores(gridId, quarter, score);
+}
+```
+
+**Cron Job Setup:**
+
+```typescript
+// Start polling 30 min before kickoff, stop after game ends
+// Super Bowl 2026: Feb 9, 6:30pm ET
+
+const GAME_START = new Date('2026-02-09T18:30:00-05:00');
+const POLL_START = new Date(GAME_START.getTime() - 30 * 60 * 1000); // 30 min before
+const POLL_END = new Date(GAME_START.getTime() + 5 * 60 * 60 * 1000); // 5 hours after
+
+async function startGamePolling(gridId: string, gameId: string) {
+  const tracker: QuarterTracker = {
+    lastQuarter: 'Q1',
+    q1Score: null,
+    q2Score: null,
+    q3Score: null,
+    finalScore: null
+  };
+  
+  const interval = setInterval(async () => {
+    try {
+      const state = await pollGameScore(gameId);
+      await checkForQuarterEnd(gridId, state, tracker);
+      
+      // Stop polling after game ends
+      if (state.quarter === 'FINAL') {
+        clearInterval(interval);
+        await markGridCompleted(gridId);
+      }
+    } catch (error) {
+      console.error('Score poll failed:', error);
+      // Don't stop - keep trying
+    }
+  }, POLL_INTERVAL);
+  
+  // Safety timeout - stop after 5 hours regardless
+  setTimeout(() => clearInterval(interval), 5 * 60 * 60 * 1000);
+}
+```
+
+### Manual Fallback
+
+If auto-score fails, commissioner gets notified and can enter manually.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ AUTO-SCORE UNAVAILABLE                                  │
+│                                                             │
+│  We couldn't pull the score automatically.                 │
+│  Please enter the Q1 score manually:                       │
+│                                                             │
+│  Chiefs: [ 7  ]    Eagles: [ 3  ]                         │
+│                                                             │
+│  This will:                                                │
+│  • Mark @Sarah as Q1 winner (square 7-3)                  │
+│  • Send $190 to their account                             │
+│  • Notify all participants                                │
+│                                                             │
+│  [Confirm Score]                                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Commissioner Override:**
+
+Even with auto-scores, commissioner can manually correct if needed:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  SCORE CORRECTION                                           │
+│                                                             │
+│  ⚠️ Warning: Q1 payout already sent to @Sarah ($190)      │
+│                                                             │
+│  Current Q1 score: Chiefs 7, Eagles 3                      │
+│  Corrected score: Chiefs [ 7 ], Eagles [ 0 ]              │
+│                                                             │
+│  If you change this:                                       │
+│  • @Sarah's payout will be reversed                       │
+│  • New winner (@Mike for 7-0) will be paid                │
+│                                                             │
+│  [Confirm Correction]                                      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Live Score Display
+
+Show real-time score in the grid view:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏈 LIVE                                        Q2 3:42    │
+│                                                             │
+│  CHIEFS 14  -  EAGLES 10                                   │
+│  🔴 Auto-updating every 30 seconds                         │
+│                                                             │
+│  Current winning square: Chiefs 4, Eagles 0                │
+│  Owner: @Josh                                              │
+│                                                             │
+│  Last updated: 12 seconds ago                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Fee Calculation
+
+```
+Grid: 100 squares × $10 = $1,000 total pot
+Platform fee: 5% = $50
+Prize pool: $950
+
+Payout breakdown (20/20/20/40):
+- Q1: $190
+- Q2: $190  
+- Q3: $190
+- Final: $380
+```
+
+With reverse payouts (75/25 split):
+
+```
+Q1 Normal (75%): $142.50
+Q1 Reverse (25%): $47.50
+
+... etc for each quarter
+```
+
+-----
+
+## Success Metrics
+
+- Grids created
+- Squares sold per grid
+- % of grids that fill completely
+- Time to fill grid
+- Share rate (invite link clicks)
+- Repeat commissioners
+
+-----
+
+## Timeline
+
+**Ship by:** Friday Feb 7, 2026 (2 days before Super Bowl)
+
+**MVP scope:**
+
+- Create grid with custom settings
+- Player picks squares
+- Manual number assignment when full/deadline
+- Auto-score polling via ESPN API
+- Auto-payout after each quarter detected
+- Manual fallback if API fails
+- Basic shareable link
+
+**Post-Super Bowl:**
+
+- Random assignment option
+- Grid image generator
+- Printable PDF export
+- Support for other games (regular season, playoffs)

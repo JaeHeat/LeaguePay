@@ -1,0 +1,974 @@
+# LeaguePay Playoff Probability Machine
+
+## Overview
+
+Monte Carlo simulation that calculates every team’s playoff, bye, #1 seed, and championship odds. Updates weekly on Tuesdays. Factors in points-for, projections, and strength of remaining schedule.
+
+**Cost:** Free feature (engagement driver, feeds into recaps)
+
+-----
+
+## What We Calculate
+
+|Metric               |Description                                     |
+|---------------------|------------------------------------------------|
+|**Playoff Odds**     |% chance to make playoffs                       |
+|**Bye Odds**         |% chance to earn first-round bye (if applicable)|
+|**#1 Seed Odds**     |% chance to finish as top seed                  |
+|**Championship Odds**|% chance to win the whole thing                 |
+|**Change**           |Δ from last week for each metric                |
+
+Plus:
+
+- Magic number (wins to clinch)
+- Elimination number (losses until mathematically out)
+- Remaining schedule difficulty
+- Key scenarios
+
+-----
+
+## Power Rating System
+
+Each team gets a power rating that predicts their scoring output.
+
+### Formula
+
+```
+Power Rating = (0.5 × Season PPG) + (0.5 × Projected PPG ROS)
+```
+
+**Season PPG:** Total points-for ÷ games played
+
+- Proves what they’ve actually done
+- Smooths out week-to-week variance
+
+**Projected PPG ROS:** Average of remaining week projections from Sleeper
+
+- Accounts for injuries
+- Accounts for bye weeks
+- Accounts for roster changes (trades, adds/drops)
+
+### Example
+
+```
+Team: Josh
+Season points-for: 1,245 over 8 weeks = 155.6 PPG
+Remaining projections: [148, 152, 145, 160, 155] = 152.0 avg
+
+Power Rating = (0.5 × 155.6) + (0.5 × 152.0) = 153.8
+```
+
+### Updating Projections
+
+Pull fresh projections from Sleeper each Tuesday before running simulations. This ensures:
+
+- Recent injuries reflected
+- Bye weeks accounted for
+- Waiver pickups included
+
+-----
+
+## Win Probability Formula
+
+For each simulated matchup, calculate win probability based on power ratings.
+
+### Formula
+
+```typescript
+function calculateWinProbability(
+  teamAPower: number,
+  teamBPower: number
+): number {
+  // Using log5 formula (common in sports analytics)
+  const pA = teamAPower / (teamAPower + teamBPower);
+  const pB = teamBPower / (teamAPower + teamBPower);
+  
+  // Adjust for home field? Fantasy doesn't have home field.
+  // Keep it simple: just power ratio
+  
+  return pA / (pA + pB);
+  
+  // Or simpler linear version:
+  // const diff = teamAPower - teamBPower;
+  // return 0.5 + (diff / 100); // Capped between 0.1 and 0.9
+}
+```
+
+### Example
+
+```
+Josh (Power: 153.8) vs Mike (Power: 128.4)
+
+Win prob for Josh = 153.8 / (153.8 + 128.4) = 54.5%
+Win prob for Mike = 45.5%
+```
+
+For larger mismatches:
+
+```
+Sarah (Power: 162.0) vs Pat (Power: 105.0)
+
+Win prob for Sarah = 162.0 / (162.0 + 105.0) = 60.7%
+Win prob for Pat = 39.3%
+```
+
+Note: Even big favorites only get ~60-65% because fantasy is high variance. Upsets happen constantly.
+
+-----
+
+## Monte Carlo Simulation
+
+### Process
+
+```typescript
+const SIMULATIONS = 10_000;
+
+interface SimulationResult {
+  madePlayoffs: boolean;
+  seed: number;
+  earnedBye: boolean;
+  wonChampionship: boolean;
+}
+
+async function runPlayoffSimulation(
+  league: League,
+  currentStandings: Standing[],
+  remainingSchedule: Matchup[],
+  powerRatings: Map<string, number>,
+  playoffSettings: PlayoffSettings
+): Promise<Map<string, SimulationResults>> {
+  
+  const results = new Map<string, SimulationResult[]>();
+  
+  // Initialize results for each team
+  for (const team of currentStandings) {
+    results.set(team.id, []);
+  }
+  
+  // Run simulations
+  for (let i = 0; i < SIMULATIONS; i++) {
+    // Clone current standings
+    const simStandings = cloneStandings(currentStandings);
+    
+    // Simulate each remaining regular season game
+    for (const matchup of remainingSchedule) {
+      const winner = simulateGame(
+        matchup.team1Id,
+        matchup.team2Id,
+        powerRatings
+      );
+      
+      // Update standings
+      updateStandings(simStandings, winner, matchup);
+    }
+    
+    // Apply tiebreakers and determine final standings
+    const finalStandings = applyTiebreakers(
+      simStandings, 
+      league.tiebreakers
+    );
+    
+    // Determine playoff teams
+    const playoffTeams = finalStandings.slice(0, playoffSettings.spots);
+    const byeTeams = finalStandings.slice(0, playoffSettings.byeSpots);
+    
+    // Simulate playoffs
+    const champion = simulatePlayoffs(
+      playoffTeams,
+      powerRatings,
+      playoffSettings
+    );
+    
+    // Record results for each team
+    for (let seed = 0; seed < finalStandings.length; seed++) {
+      const team = finalStandings[seed];
+      results.get(team.id).push({
+        madePlayoffs: seed < playoffSettings.spots,
+        seed: seed + 1,
+        earnedBye: seed < playoffSettings.byeSpots,
+        wonChampionship: team.id === champion
+      });
+    }
+  }
+  
+  return results;
+}
+```
+
+### Game Simulation
+
+```typescript
+function simulateGame(
+  team1Id: string,
+  team2Id: string,
+  powerRatings: Map<string, number>
+): string {
+  const power1 = powerRatings.get(team1Id);
+  const power2 = powerRatings.get(team2Id);
+  
+  const winProb1 = power1 / (power1 + power2);
+  
+  // Random roll
+  const roll = Math.random();
+  
+  return roll < winProb1 ? team1Id : team2Id;
+}
+```
+
+### Playoff Bracket Simulation
+
+```typescript
+function simulatePlayoffs(
+  playoffTeams: Team[],
+  powerRatings: Map<string, number>,
+  settings: PlayoffSettings
+): string {
+  // Standard bracket: 1v8, 2v7, 3v6, 4v5 (or 1v4, 2v3 for 4-team)
+  // Byes: top N seeds skip first round
+  
+  let bracket = [...playoffTeams];
+  
+  // First round (if no bye or after byes applied)
+  if (settings.byeSpots > 0) {
+    // Teams with byes advance automatically
+    const byeTeams = bracket.slice(0, settings.byeSpots);
+    const firstRoundTeams = bracket.slice(settings.byeSpots);
+    
+    // Simulate first round
+    const firstRoundWinners = simulateRound(firstRoundTeams, powerRatings);
+    
+    // Combine for next round
+    bracket = [...byeTeams, ...firstRoundWinners];
+  }
+  
+  // Simulate remaining rounds until champion
+  while (bracket.length > 1) {
+    bracket = simulateRound(bracket, powerRatings);
+  }
+  
+  return bracket[0].id;
+}
+
+function simulateRound(
+  teams: Team[],
+  powerRatings: Map<string, number>
+): Team[] {
+  const winners: Team[] = [];
+  
+  // Pair up: 1v8, 2v7, etc. (highest vs lowest remaining)
+  for (let i = 0; i < teams.length / 2; i++) {
+    const highSeed = teams[i];
+    const lowSeed = teams[teams.length - 1 - i];
+    
+    const winnerId = simulateGame(highSeed.id, lowSeed.id, powerRatings);
+    winners.push(winnerId === highSeed.id ? highSeed : lowSeed);
+  }
+  
+  return winners;
+}
+```
+
+-----
+
+## Tiebreakers
+
+Pull tiebreaker settings from Sleeper and apply correctly.
+
+### Common Tiebreakers
+
+|Priority|Tiebreaker        |Description                                |
+|--------|------------------|-------------------------------------------|
+|1       |**Points-For**    |Higher total points wins                   |
+|2       |**Head-to-Head**  |Better record vs tied team(s)              |
+|3       |**Victory Points**|Sleeper’s alternative scoring              |
+|4       |**Points Against**|Lower points against wins (luck adjustment)|
+
+### Implementation
+
+```typescript
+function applyTiebreakers(
+  standings: Standing[],
+  tiebreakers: TiebreakerSetting[]
+): Standing[] {
+  return standings.sort((a, b) => {
+    // First sort by wins
+    if (a.wins !== b.wins) {
+      return b.wins - a.wins;
+    }
+    
+    // Apply tiebreakers in order
+    for (const tiebreaker of tiebreakers) {
+      const comparison = compareTiebreaker(a, b, tiebreaker);
+      if (comparison !== 0) {
+        return comparison;
+      }
+    }
+    
+    // If still tied, random (for simulation purposes)
+    return Math.random() - 0.5;
+  });
+}
+
+function compareTiebreaker(
+  a: Standing,
+  b: Standing,
+  tiebreaker: TiebreakerSetting
+): number {
+  switch (tiebreaker.type) {
+    case 'POINTS_FOR':
+      return b.pointsFor - a.pointsFor;
+    
+    case 'HEAD_TO_HEAD':
+      const h2h = getHeadToHead(a.teamId, b.teamId);
+      return h2h.bWins - h2h.aWins;
+    
+    case 'VICTORY_POINTS':
+      return b.victoryPoints - a.victoryPoints;
+    
+    case 'POINTS_AGAINST':
+      return a.pointsAgainst - b.pointsAgainst; // Lower is better
+    
+    default:
+      return 0;
+  }
+}
+```
+
+-----
+
+## Strength of Schedule
+
+Calculate remaining schedule difficulty for context.
+
+### Formula
+
+```typescript
+function calculateSOS(
+  teamId: string,
+  remainingOpponents: string[],
+  powerRatings: Map<string, number>
+): number {
+  const opponentPowers = remainingOpponents.map(id => powerRatings.get(id));
+  const avgOpponentPower = sum(opponentPowers) / opponentPowers.length;
+  
+  // Normalize to league average (100 = average, >100 = hard, <100 = easy)
+  const leagueAvgPower = average(Array.from(powerRatings.values()));
+  
+  return (avgOpponentPower / leagueAvgPower) * 100;
+}
+```
+
+### Display
+
+```
+Remaining Schedule:
+
+Week 9:  vs Mike (Power: 128)     Easy 🟢
+Week 10: vs Sarah (Power: 162)    Hard 🔴
+Week 11: vs Dan (Power: 145)      Medium 🟡
+Week 12: vs Pat (Power: 105)      Easy 🟢
+Week 13: vs Tom (Power: 138)      Medium 🟡
+
+Strength of Schedule: 94.2 (Easier than average)
+```
+
+-----
+
+## Magic Numbers & Elimination
+
+### Magic Number
+
+Minimum wins + opponent losses to clinch playoff spot.
+
+```typescript
+function calculateMagicNumber(
+  team: Standing,
+  standings: Standing[],
+  remainingGames: number,
+  playoffSpots: number
+): number | null {
+  // Team on the bubble (first team out)
+  const bubbleTeam = standings[playoffSpots];
+  
+  if (!bubbleTeam) return null;
+  
+  // Magic number = bubble team's max possible wins - your wins + 1
+  const bubbleMaxWins = bubbleTeam.wins + bubbleTeam.remainingGames;
+  const magicNumber = bubbleMaxWins - team.wins + 1;
+  
+  // Can't be more than your remaining games
+  return Math.min(magicNumber, team.remainingGames);
+}
+```
+
+### Elimination Number
+
+Losses until mathematically eliminated.
+
+```typescript
+function calculateEliminationNumber(
+  team: Standing,
+  standings: Standing[],
+  playoffSpots: number
+): number | null {
+  // Team holding last playoff spot
+  const lastPlayoffTeam = standings[playoffSpots - 1];
+  
+  // Your max possible wins
+  const maxWins = team.wins + team.remainingGames;
+  
+  // If last playoff team already has more wins than your max, you're eliminated
+  if (lastPlayoffTeam.wins > maxWins) {
+    return 0; // Already eliminated
+  }
+  
+  // Elimination number = remaining games - (wins needed to catch) + 1
+  const winsNeeded = lastPlayoffTeam.wins - team.wins;
+  return team.remainingGames - winsNeeded + 1;
+}
+```
+
+-----
+
+## Key Scenarios
+
+Generate human-readable scenarios for each team.
+
+### Types
+
+```typescript
+interface Scenario {
+  type: 'CLINCH' | 'ELIMINATE' | 'CONTROL_DESTINY' | 'NEED_HELP';
+  description: string;
+  probability: number;
+}
+
+function generateScenarios(
+  teamId: string,
+  simResults: SimulationResult[],
+  standings: Standing[],
+  remainingSchedule: Matchup[]
+): Scenario[] {
+  const scenarios: Scenario[] = [];
+  
+  const playoffOdds = calculateOdds(simResults, 'madePlayoffs');
+  
+  // Clinched
+  if (playoffOdds === 100) {
+    scenarios.push({
+      type: 'CLINCH',
+      description: "Clinched playoff berth ✓",
+      probability: 100
+    });
+  }
+  
+  // Eliminated
+  if (playoffOdds === 0) {
+    scenarios.push({
+      type: 'ELIMINATE', 
+      description: "Eliminated from playoff contention ✗",
+      probability: 0
+    });
+  }
+  
+  // Control destiny
+  const winsToGuarantee = calculateWinsToGuarantee(teamId, simResults);
+  if (winsToGuarantee !== null) {
+    scenarios.push({
+      type: 'CONTROL_DESTINY',
+      description: `Win out (${winsToGuarantee} games) to guarantee playoffs`,
+      probability: calculateWinOutProbability(teamId, winsToGuarantee)
+    });
+  }
+  
+  // Need help
+  const helpScenarios = calculateHelpNeeded(teamId, simResults, standings);
+  for (const help of helpScenarios) {
+    scenarios.push({
+      type: 'NEED_HELP',
+      description: help.description,
+      probability: help.probability
+    });
+  }
+  
+  return scenarios;
+}
+```
+
+### Example Scenarios
+
+**For a team at 5-3 with 94% playoff odds:**
+
+- “Control your destiny: Win 2 of remaining 5 to clinch”
+- “Clinch this week with a WIN + Mike loss”
+
+**For a team at 3-5 with 23% playoff odds:**
+
+- “Must win out AND need 2 losses from Tom or Alex”
+- “Eliminated with a loss this week”
+
+**For a team at 7-1 with 99.8% playoff odds:**
+
+- “Clinched playoff berth ✓”
+- “Clinch #1 seed with WIN + Sarah loss”
+- “Clinch bye with any WIN”
+
+-----
+
+## Display
+
+### Main Table View
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  PLAYOFF PROBABILITY                                    Updated: Tue 8am   │
+│  Week 8 | 5 weeks remaining                                                │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  Rk  Team      Record   Playoff    Bye      #1 Seed   Champ     SOS        │
+│  ──────────────────────────────────────────────────────────────────────────│
+│  1   Sarah     7-1      99.8%      94%      89%       24%       108 🔴     │
+│                         +0.2%      +4%      +12%      +3%                   │
+│                                                                             │
+│  2   Josh      6-2      97%        67%      42%       18%       95 🟢      │
+│                         -2%        -8%      -15%      -4%                   │
+│                                                                             │
+│  3   Dan       5-3      78%        23%      8%        9%        102        │
+│                         +15%       +12%     +5%       +4%                   │
+│                                                                             │
+│  4   Tom       4-4      51%        8%       2%        4%        98         │
+│                         -3%        -2%      -1%       -1%                   │
+│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ PLAYOFF LINE ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ │
+│  5   Alex      4-4      48%        6%       1%        3%        112 🔴     │
+│                         -5%        -3%      -1%       -2%                   │
+│                                                                             │
+│  6   Mike      3-5      23%        1%       <1%       1%        88 🟢      │
+│                         -18%       -4%      -1%       -2%                   │
+│                                                                             │
+│  7   Chris     2-6      4%         <1%      <1%       <1%       105        │
+│                         -2%        —        —         —                     │
+│                                                                             │
+│  8   Pat       1-7      <1%        <1%      <1%       <1%       92 🟢      │
+│                         —          —        —         —                     │
+│                                                                             │
+│  SOS = Strength of Schedule (100 = avg, 🔴 = hard, 🟢 = easy)             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Team Detail View
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  JOSH'S PLAYOFF OUTLOOK                                                     │
+│                                                                             │
+│  Record: 6-2 | Power Rating: 153.8                                         │
+│                                                                             │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  PROBABILITIES                          CHANGE VS LAST WEEK                │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Make Playoffs     97% ████████████████████████████████████░░ -2%  │   │
+│  │  Earn Bye          67% ██████████████████████████░░░░░░░░░░░░ -8%  │   │
+│  │  #1 Seed           42% ████████████████░░░░░░░░░░░░░░░░░░░░░ -15% │   │
+│  │  Win Championship  18% ███████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ -4%  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  MAGIC NUMBERS                                                             │
+│  • Clinch playoffs: 2 more wins (or 2 Mike losses)                        │
+│  • Clinch bye: 3 more wins + Sarah loss                                   │
+│  • Clinch #1: Win out + Sarah loses 2                                     │
+│                                                                             │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  REMAINING SCHEDULE                                                        │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  Week 9:  @ Mike    (3-5)   Power: 128   Win%: 55%   Easy 🟢       │   │
+│  │  Week 10: vs Sarah  (7-1)   Power: 162   Win%: 41%   Hard 🔴       │   │
+│  │  Week 11: @ Chris   (2-6)   Power: 112   Win%: 58%   Easy 🟢       │   │
+│  │  Week 12: vs Dan    (5-3)   Power: 145   Win%: 47%   Medium 🟡     │   │
+│  │  Week 13: @ Tom     (4-4)   Power: 138   Win%: 49%   Medium 🟡     │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  Strength of Schedule: 95 (Easier than average)                           │
+│  Projected Final Record: 9-4 (52% confidence)                             │
+│                                                                             │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  KEY SCENARIOS                                                             │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  ✓ "Win and clinch" this week? No - need 2 wins                    │   │
+│  │  ✓ Control your destiny? Yes - win 3 of 5 to guarantee             │   │
+│  │  ✓ Can clinch bye? Yes - need to go 4-1 with Sarah loss            │   │
+│  │  ✗ Elimination risk? No - cannot be eliminated this week           │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  PROJECTED SEED DISTRIBUTION                                               │
+│  ┌─────────────────────────────────────────────────────────────────────┐   │
+│  │  #1 Seed:  42%  ████████████████                                   │   │
+│  │  #2 Seed:  31%  ████████████                                       │   │
+│  │  #3 Seed:  18%  ███████                                            │   │
+│  │  #4 Seed:   6%  ██                                                 │   │
+│  │  #5 Seed:   2%  █                                                  │   │
+│  │  Miss:      1%  ░                                                  │   │
+│  └─────────────────────────────────────────────────────────────────────┘   │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Historical Chart
+
+Track odds over the season.
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  JOSH'S PLAYOFF ODDS OVER TIME                                             │
+│                                                                             │
+│  100% ┤                                                                    │
+│       │                              ●───●───●                             │
+│   80% ┤                         ●───●         ╲                            │
+│       │                    ●───●               ●                           │
+│   60% ┤               ●───●                                                │
+│       │          ●───●                                                     │
+│   40% ┤     ●───●                                                          │
+│       │●───●                                                               │
+│   20% ┤                                                                    │
+│       │                                                                    │
+│    0% ┼────┬────┬────┬────┬────┬────┬────┬────┬────                       │
+│       W1   W2   W3   W4   W5   W6   W7   W8   W9                          │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Update Schedule
+
+### Weekly Update
+
+|Event                          |Time              |
+|-------------------------------|------------------|
+|Monday Night Football ends     |~11:30pm ET       |
+|Sleeper finalizes scores       |~6:00am ET Tuesday|
+|Pull fresh projections         |7:00am ET Tuesday |
+|Run simulations                |7:30am ET Tuesday |
+|Results available              |8:00am ET Tuesday |
+|Recap generated (includes odds)|8:00am ET Tuesday |
+
+### Trigger
+
+```typescript
+// Cron job: Every Tuesday at 7:30am ET during NFL season
+
+async function updatePlayoffProbabilities() {
+  const activeLeagues = await getActiveLeaguesWithPlayoffOdds();
+  
+  for (const league of activeLeagues) {
+    try {
+      // Get current standings from Sleeper
+      const standings = await fetchSleeperStandings(league.sleeperId);
+      
+      // Get remaining schedule
+      const schedule = await fetchRemainingSchedule(league.sleeperId);
+      
+      // Get roster projections
+      const projections = await fetchSleeperProjections(league.sleeperId);
+      
+      // Calculate power ratings
+      const powerRatings = calculatePowerRatings(standings, projections);
+      
+      // Get playoff settings
+      const playoffSettings = await fetchPlayoffSettings(league.sleeperId);
+      
+      // Run simulation
+      const results = await runPlayoffSimulation(
+        league,
+        standings,
+        schedule,
+        powerRatings,
+        playoffSettings
+      );
+      
+      // Calculate odds from results
+      const odds = calculateOddsFromResults(results);
+      
+      // Get previous week's odds for comparison
+      const previousOdds = await getPreviousOdds(league.id);
+      
+      // Save new odds
+      await savePlayoffOdds(league.id, odds, previousOdds);
+      
+    } catch (error) {
+      console.error(`Playoff odds failed for league ${league.id}:`, error);
+    }
+  }
+}
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model PlayoffOdds {
+  id                String        @id @default(cuid())
+  
+  leagueId          String
+  league            League        @relation(fields: [leagueId], references: [id])
+  
+  // When calculated
+  season            Int
+  week              Int
+  calculatedAt      DateTime      @default(now())
+  
+  // Simulation metadata
+  simulationCount   Int           @default(10000)
+  
+  // Team odds (stored as JSON for flexibility)
+  teamOdds          Json          // Array of TeamOdds objects
+  
+  @@unique([leagueId, season, week])
+  @@index([leagueId])
+}
+
+// teamOdds JSON structure:
+// [
+//   {
+//     "userId": "abc123",
+//     "teamName": "Josh's Team",
+//     "record": { "wins": 6, "losses": 2 },
+//     "powerRating": 153.8,
+//     "playoffOdds": 97.0,
+//     "playoffOddsChange": -2.0,
+//     "byeOdds": 67.0,
+//     "byeOddsChange": -8.0,
+//     "firstSeedOdds": 42.0,
+//     "firstSeedOddsChange": -15.0,
+//     "championshipOdds": 18.0,
+//     "championshipOddsChange": -4.0,
+//     "sos": 95.0,
+//     "magicNumber": 2,
+//     "eliminationNumber": null,
+//     "scenarios": [...]
+//   },
+//   ...
+// ]
+
+model PlayoffOddsHistory {
+  id                String        @id @default(cuid())
+  
+  leagueId          String
+  userId            String
+  
+  season            Int
+  week              Int
+  
+  playoffOdds       Float
+  byeOdds           Float
+  firstSeedOdds     Float
+  championshipOdds  Float
+  
+  @@unique([leagueId, userId, season, week])
+  @@index([leagueId, userId])
+}
+```
+
+-----
+
+## API Routes
+
+```typescript
+// GET /api/leagues/:leagueId/playoff-odds
+// Get current playoff odds for all teams
+interface PlayoffOddsResponse {
+  week: number;
+  calculatedAt: string;
+  playoffSpots: number;
+  byeSpots: number;
+  teams: {
+    userId: string;
+    teamName: string;
+    record: { wins: number; losses: number };
+    powerRating: number;
+    playoffOdds: number;
+    playoffOddsChange: number;
+    byeOdds: number;
+    byeOddsChange: number;
+    firstSeedOdds: number;
+    firstSeedOddsChange: number;
+    championshipOdds: number;
+    championshipOddsChange: number;
+    sos: number;
+    magicNumber: number | null;
+    eliminationNumber: number | null;
+  }[];
+}
+
+// GET /api/leagues/:leagueId/playoff-odds/:userId
+// Get detailed odds for a specific team
+interface TeamOddsDetailResponse {
+  userId: string;
+  teamName: string;
+  record: { wins: number; losses: number };
+  powerRating: number;
+  
+  odds: {
+    playoff: { current: number; change: number };
+    bye: { current: number; change: number };
+    firstSeed: { current: number; change: number };
+    championship: { current: number; change: number };
+  };
+  
+  seedDistribution: {
+    seed: number;
+    probability: number;
+  }[];
+  
+  remainingSchedule: {
+    week: number;
+    opponentId: string;
+    opponentName: string;
+    opponentRecord: { wins: number; losses: number };
+    opponentPower: number;
+    winProbability: number;
+    difficulty: 'easy' | 'medium' | 'hard';
+  }[];
+  
+  sos: number;
+  magicNumber: number | null;
+  eliminationNumber: number | null;
+  
+  scenarios: {
+    type: string;
+    description: string;
+    probability: number;
+  }[];
+  
+  projectedRecord: {
+    wins: number;
+    losses: number;
+    confidence: number;
+  };
+}
+
+// GET /api/leagues/:leagueId/playoff-odds/history/:userId
+// Get historical odds for charting
+interface OddsHistoryResponse {
+  userId: string;
+  history: {
+    week: number;
+    playoffOdds: number;
+    byeOdds: number;
+    firstSeedOdds: number;
+    championshipOdds: number;
+  }[];
+}
+
+// POST /api/leagues/:leagueId/playoff-odds/recalculate
+// Manually trigger recalculation (commissioner only)
+// Useful if roster changes mid-week
+```
+
+-----
+
+## Integration with Recaps
+
+The weekly recap pulls from playoff odds:
+
+```typescript
+async function getPlayoffOddsForRecap(
+  leagueId: string,
+  week: number
+): Promise<RecapPlayoffData> {
+  const currentOdds = await getPlayoffOdds(leagueId, week);
+  const previousOdds = await getPlayoffOdds(leagueId, week - 1);
+  
+  return {
+    // Biggest movers
+    rising: currentOdds.teams
+      .filter(t => t.playoffOddsChange > 10)
+      .sort((a, b) => b.playoffOddsChange - a.playoffOddsChange)
+      .slice(0, 3),
+    
+    falling: currentOdds.teams
+      .filter(t => t.playoffOddsChange < -10)
+      .sort((a, b) => a.playoffOddsChange - b.playoffOddsChange)
+      .slice(0, 3),
+    
+    // On the bubble
+    bubble: currentOdds.teams
+      .filter(t => t.playoffOdds > 30 && t.playoffOdds < 70)
+      .sort((a, b) => Math.abs(50 - a.playoffOdds) - Math.abs(50 - b.playoffOdds)),
+    
+    // Recently clinched/eliminated
+    clinched: currentOdds.teams.filter(t => t.playoffOdds === 100),
+    eliminated: currentOdds.teams.filter(t => t.playoffOdds === 0),
+    
+    // All odds for standings section
+    allTeams: currentOdds.teams
+  };
+}
+```
+
+-----
+
+## Edge Cases
+
+### Week 1
+
+No historical data yet. Power rating = projected PPG only.
+
+```typescript
+if (week === 1) {
+  powerRating = projectedPPG; // 100% projection
+} else {
+  powerRating = (0.5 * seasonPPG) + (0.5 * projectedPPG);
+}
+```
+
+### Team Already Clinched/Eliminated
+
+Still show odds (100% or 0%) but focus scenarios on seeding.
+
+### Ties in Standings
+
+Run tiebreakers in simulation. For display, show both teams at same position with note about tiebreaker.
+
+### Mid-Season Roster Changes
+
+If team trades half their roster, projections update automatically from Sleeper. Power rating adjusts next Tuesday.
+
+### Playoffs Started
+
+Once playoffs begin, switch display to bracket view with championship odds only. No more “playoff odds” - they’re in.
+
+-----
+
+## Performance
+
+### Simulation Speed
+
+10,000 simulations for a 12-team league with 5 weeks remaining:
+
+- ~60 remaining games to simulate per run
+- ~600,000 game simulations total
+- Should complete in <1 second on modern hardware
+
+### Caching
+
+- Cache power ratings (recalc weekly)
+- Cache remaining schedule (recalc weekly)
+- Don’t cache simulation results (run fresh each week)
+
+-----
+
+## Success Metrics
+
+- % of leagues with playoff odds enabled
+- Page views on playoff odds
+- Time spent on playoff odds page
+- Shares of playoff odds
+- Mentions in recap engagement (did playoff section get read?)

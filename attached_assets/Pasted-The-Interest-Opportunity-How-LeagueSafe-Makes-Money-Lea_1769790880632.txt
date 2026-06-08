@@ -1,0 +1,66 @@
+The Interest Opportunity (How LeagueSafe Makes Money)
+LeagueSafe reportedly holds $22M+ in float during football season. At 4-5% interest rates, that’s $800K - $1.1M per year in interest income alone - on top of their fees.
+
+Option A: Keep it Simple (MVP)
+Money sits in Stripe balance. You earn nothing on float.
+Pros:
+	∙	Launch fast
+	∙	No regulatory questions
+	∙	No accounting complexity
+Cons:
+	∙	Leaving money on the table
+	∙	Stripe earns interest on YOUR customers’ money
+Best for: Getting to market, proving demand
+
+Option B: Sweep to Your Bank Account
+
+Stripe can auto-transfer your balance to your bank daily/weekly. You park it in a HYSA (4-5% APY) until payout time.
+Example math:
+	∙	500 leagues × $1,200 avg pot = $600K in float
+	∙	Held 4 months (Sept - Jan)
+	∙	At 5% APY = ~$10K in interest income year one
+Pros:
+	∙	Real money (interest income)
+	∙	Simple to set up
+	∙	No third party needed
+Cons:
+	∙	You’re now actually holding customer funds in your bank
+	∙	Need clean accounting to track customer money vs your money
+	∙	Payout timing risk (need funds available when winners cash out)
+	∙	Possible MTL implications (consult a lawyer before scaling)
+
+    Option C: Stripe Treasury (Best of Both Worlds)
+Stripe offers Stripe Treasury - basically a bank account embedded in Stripe.
+
+Pros:
+	∙	Money never leaves Stripe ecosystem
+	∙	FDIC insured up to $2.5M via their partner banks
+	∙	Earns interest (~2-4% currently)
+	∙	Clean separation of customer funds
+Cons:
+	∙	Requires Stripe Treasury approval (they’re selective)
+	∙	Monthly fees may apply
+	∙	Need some scale to make it worthwhile
+
+    Option D: BaaS Partner (Future State)
+Partner with Unit, Treasury Prime, or Synctera. They give you:
+	∙	FBO (For Benefit Of) accounts
+	∙	Interest-bearing customer fund storage
+	∙	Full compliance infrastructure
+	∙	Instant payout capabilities
+Pros:
+	∙	Professional-grade treasury management
+	∙	Meaningful interest income at scale
+	∙	Can offer instant payouts to winners
+Cons:
+	∙	Takes 2-3 months to set up
+	∙	Minimum monthly fees ($500-2K)
+	∙	Usually want to see traction first
+
+    My Recommendation: Phased Approach
+Phase 1 (MVP):
+Stripe balance. Earn nothing. Ship fast, prove demand.
+Phase 2 (After ~100 leagues):
+Sweep to your HYSA. Start earning interest. Get a lawyer’s opinion on MTL.
+Phase 3 (After ~1,000 leagues):
+Apply for Stripe Treasury OR partner with a BaaS provider. Professionalize the treasury function.

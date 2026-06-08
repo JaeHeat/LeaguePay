@@ -1,0 +1,787 @@
+# LeaguePay - Dynasty Valuation & Trade Calculator Spec
+
+## Overview
+
+Two standalone tools that drive traffic, build trust, and feed into the marketplace.
+
+**Tools:**
+
+1. **Dynasty Team Valuation Tool** - “What’s my team worth?”
+1. **Trade Calculator** - “Who wins this trade?”
+
+**Strategy:**
+
+- Free to use, no sign-in required
+- Import from Sleeper (reduce friction)
+- Cross-sell to marketplace and payments
+- Shareable results (viral)
+
+-----
+
+# Tool 1: Dynasty Team Valuation Tool
+
+## The Problem
+
+Dynasty owners have no idea what their team is actually worth:
+
+- “Should I sell my team for $200?”
+- “Is my roster a contender or rebuilder?”
+- “What’s fair market value for an orphan?”
+
+## The Solution
+
+Import your team → Get instant valuation → Compare to marketplace sales
+
+-----
+
+## User Flow
+
+### Step 1: Import
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  🏈 Dynasty Team Valuation Tool                            │
+│                                                             │
+│  Find out what your team is actually worth.                │
+│                                                             │
+│  ┌─────────────────────────────────────┐                   │
+│  │ Enter Sleeper Username             │  [Look Up]        │
+│  └─────────────────────────────────────┘                   │
+│                                                             │
+│  or                                                        │
+│                                                             │
+│  ┌─────────────────────────────────────┐                   │
+│  │ Enter Sleeper League ID            │  [Import]         │
+│  └─────────────────────────────────────┘                   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 2: Select League & Team
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  Select your league:                                       │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ ● Dynasty Bros (12-team SF, $100)                   │   │
+│  │ ○ Degen Dynasty (10-team 1QB, $50)                  │   │
+│  │ ○ Work League (12-team SF, $200)                    │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Select your team:                                         │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ ● Josh's Team                                       │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Value My Team →]                                         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 3: Valuation Results
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  💰 YOUR TEAM VALUATION                                    │
+│                                                             │
+│  Josh's Team - Dynasty Bros (12-team SF)                   │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  TOTAL VALUE                                               │
+│                                                             │
+│            $4,247                                          │
+│        ████████████████████░░░░░░░                        │
+│        Rank: #3 of 12 teams                               │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  BREAKDOWN                                                 │
+│                                                             │
+│  Roster Value         $3,047        72%                   │
+│  ■■■■■■■■■■■■■■■░░░░░░                                     │
+│                                                             │
+│  Draft Pick Value     $1,200        28%                   │
+│  ■■■■■■░░░░░░░░░░░░░░                                      │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  TEAM ARCHETYPE                                            │
+│                                                             │
+│        🏆 CONTENDER                                        │
+│                                                             │
+│  Your team is built to win now. Strong starters,          │
+│  limited draft capital. Championship window: 2-3 years.   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 4: Detailed Breakdown (Scrollable)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  ROSTER BREAKDOWN                                          │
+│                                                             │
+│  QUARTERBACKS                           $1,247             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ Ja'Marr Chase         WR   CIN         $847        │   │
+│  │ CJ Stroud             QB   HOU         $623        │   │
+│  │ Jayden Daniels        QB   WAS         $589        │   │
+│  │ Malik Nabers          WR   NYG         $412        │   │
+│  │ Bijan Robinson        RB   ATL         $398        │   │
+│  │ Breece Hall           RB   NYJ         $312        │   │
+│  │ ...                                               │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  DRAFT PICKS                            $1,200             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ 2025 1st (own)        Early          $450          │   │
+│  │ 2025 2nd (own)        Mid            $180          │   │
+│  │ 2026 1st (from Mike)  Unknown        $380          │   │
+│  │ 2026 1st (own)        Unknown        $380          │   │
+│  │ ...                                               │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 5: Market Comparison
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  📊 MARKET COMPARISON                                      │
+│                                                             │
+│  Based on recent sales on LeaguePay Marketplace:           │
+│                                                             │
+│  Teams with similar value ($4,000-4,500) sold for:        │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │                                                     │   │
+│  │  Low:     $280                                     │   │
+│  │  Average: $340    ← Your team's suggested price    │   │
+│  │  High:    $425                                     │   │
+│  │                                                     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Recent comparable sales:                                  │
+│  • Contender w/ Chase, Stroud → Sold for $380            │
+│  • Contender w/ Jefferson, Hurts → Sold for $320         │
+│  • Similar roster value → Sold for $295                  │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  Want to sell your team?                                   │
+│                                                             │
+│  [List on Marketplace →]   [Maybe Later]                  │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 6: Shareable Results
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  [📥 Download Image]  [🐦 Share to Twitter]  [🔗 Copy Link]│
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Auto-generated share image:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│         🏈 DYNASTY TEAM VALUATION                          │
+│                                                             │
+│         Josh's Team                                        │
+│         Dynasty Bros (12-team SF)                          │
+│                                                             │
+│         ───────────────────────────                        │
+│                                                             │
+│         Total Value: $4,247                                │
+│         League Rank: #3 of 12                              │
+│         Archetype: 🏆 CONTENDER                            │
+│                                                             │
+│         Top Assets:                                        │
+│         • Ja'Marr Chase ($847)                            │
+│         • CJ Stroud ($623)                                │
+│         • 2x 2026 1sts ($760)                             │
+│                                                             │
+│         ───────────────────────────                        │
+│         leaguepay.gg/value                                 │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Valuation Methodology
+
+### Player Values
+
+Source options (pick one or blend):
+
+- **KeepTradeCut** (API partnership or scrape)
+- **Fantasy Calc** (API)
+- **DynastyProcess** (open data)
+- **Custom model** (based on ADP, age, production)
+
+Update frequency: Daily or weekly
+
+### Pick Values
+
+Standard pick value chart:
+
+|Pick            |Value|
+|----------------|-----|
+|2025 1st (Early)|$450 |
+|2025 1st (Mid)  |$380 |
+|2025 1st (Late) |$320 |
+|2025 2nd (Early)|$200 |
+|2025 2nd (Mid)  |$180 |
+|2025 2nd (Late) |$150 |
+|2026 1st        |$380 |
+|2026 2nd        |$170 |
+|2027 1st        |$340 |
+|2027 2nd        |$150 |
+
+Adjust based on projected pick position (standings).
+
+### Team Archetypes
+
+Based on roster composition:
+
+|Archetype       |Criteria                                        |
+|----------------|------------------------------------------------|
+|**🏆 Contender** |Top-heavy roster, limited picks, win-now players|
+|**📈 Rising**    |Young core + picks, trending up                 |
+|**🔄 Retooling** |Mix of vets and youth, unclear direction        |
+|**🌱 Rebuilding**|Lots of picks, young unproven players           |
+|**💀 Tanking**   |Stripped roster, all picks                      |
+
+### Market Price Estimation
+
+Formula:
+
+```
+Suggested Sale Price = (Total Value / 10) × League Buy-In Factor
+
+Where:
+- $100 buy-in league: 1.0x
+- $50 buy-in league: 0.6x
+- $200 buy-in league: 1.5x
+
+Example:
+$4,247 value / 10 = $424.70
+$100 buy-in × 1.0x = $424.70
+Suggested: $340-425 range
+```
+
+Refine with actual marketplace sales data over time.
+
+-----
+
+## League-Wide Valuation (Bonus Feature)
+
+Commissioner can view all teams:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  📊 DYNASTY BROS - LEAGUE VALUATIONS                       │
+│                                                             │
+│  Rank  Team              Value    Archetype                │
+│  ─────────────────────────────────────────────────────     │
+│  1.    Mike's Monsters   $5,247   🏆 Contender             │
+│  2.    Sarah's Squad     $4,812   🏆 Contender             │
+│  3.    Josh's Team       $4,247   🏆 Contender             │
+│  4.    Dan's Dominators  $3,891   📈 Rising                │
+│  5.    Pat's Powerhouse  $3,654   🔄 Retooling             │
+│  ...                                                       │
+│  12.   Ryan's Raiders    $1,892   🌱 Rebuilding            │
+│                                                             │
+│  League Average: $3,412                                    │
+│  League Parity Score: 72% (competitive)                   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Cross-Sell Opportunities
+
+### To Marketplace
+
+After valuation:
+
+```
+"Want to sell? List your team for $340-425 on the marketplace."
+[List on Marketplace →]
+```
+
+### To Payments
+
+For commissioners viewing league-wide:
+
+```
+"Collecting dues for Dynasty Bros?"
+[Set Up Payments →]
+```
+
+### To Orphan Listings
+
+If team is low-ranked/rebuilding:
+
+```
+"Need to find a new owner? List as an orphan."
+[List as Orphan →]
+```
+
+-----
+
+# Tool 2: Trade Calculator
+
+## The Problem
+
+Dynasty owners argue about trades constantly:
+
+- “I’m not giving up Chase for that”
+- “You’re lowballing me”
+- “Let me check KeepTradeCut…”
+
+## The Solution
+
+Built-in trade calculator that:
+
+- Works with your league’s actual rosters
+- Shows value differential
+- Accounts for team needs
+- One-click confirm to execute (future: Sleeper integration)
+
+-----
+
+## User Flow
+
+### Step 1: Import League (if not already)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  🔄 Dynasty Trade Calculator                               │
+│                                                             │
+│  Who wins the trade? Find out instantly.                  │
+│                                                             │
+│  ┌─────────────────────────────────────┐                   │
+│  │ Enter Sleeper League ID            │  [Import]         │
+│  └─────────────────────────────────────┘                   │
+│                                                             │
+│  or build a trade manually below                          │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 2: Build the Trade
+
+**Option A: League Imported (Best Experience)**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  BUILD YOUR TRADE                                          │
+│                                                             │
+│  ┌─────────────────────┐     ┌─────────────────────┐      │
+│  │    TEAM A GIVES     │     │    TEAM B GIVES     │      │
+│  │                     │     │                     │      │
+│  │  [Select Team ▼]   │     │  [Select Team ▼]   │      │
+│  │   Josh's Team       │     │   Mike's Monsters   │      │
+│  │                     │     │                     │      │
+│  │  + Add Player       │     │  + Add Player       │      │
+│  │  + Add Pick         │     │  + Add Pick         │      │
+│  │                     │     │                     │      │
+│  │  ─────────────────  │     │  ─────────────────  │      │
+│  │  Breece Hall    $312│     │  Ja'Marr Chase $847│      │
+│  │  2025 1st       $450│     │                     │      │
+│  │  2025 2nd       $180│     │                     │      │
+│  │  ─────────────────  │     │  ─────────────────  │      │
+│  │  Total:         $942│     │  Total:        $847│      │
+│  └─────────────────────┘     └─────────────────────┘      │
+│                                                             │
+│  [Analyze Trade →]                                         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Option B: Manual Entry (No League Import)**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  TEAM A GIVES:                                             │
+│                                                             │
+│  ┌─────────────────────────────────────┐                   │
+│  │ Search players/picks...            │                   │
+│  └─────────────────────────────────────┘                   │
+│                                                             │
+│  • Breece Hall (RB - NYJ)                 [✕]             │
+│  • 2025 1st Round Pick                    [✕]             │
+│  • 2025 2nd Round Pick                    [✕]             │
+│                                                             │
+│  [+ Add More]                                              │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 3: Trade Analysis Results
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  📊 TRADE ANALYSIS                                         │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│              TEAM A               TEAM B                   │
+│            Josh's Team       Mike's Monsters               │
+│                                                             │
+│  ┌──────────────────────┐  ┌──────────────────────┐       │
+│  │                      │  │                      │       │
+│  │  Breece Hall    $312 │  │  Ja'Marr Chase  $847│       │
+│  │  2025 1st       $450 │  │                      │       │
+│  │  2025 2nd       $180 │  │                      │       │
+│  │                      │  │                      │       │
+│  │  ──────────────────  │  │  ──────────────────  │       │
+│  │  TOTAL:         $942 │  │  TOTAL:         $847│       │
+│  │                      │  │                      │       │
+│  └──────────────────────┘  └──────────────────────┘       │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│                      VERDICT                               │
+│                                                             │
+│            📈 TEAM A WINS BY $95 (11%)                    │
+│                                                             │
+│               ◄──────●─────────────────►                   │
+│            Team A          Even         Team B             │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 4: Context Analysis (Advanced)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  🎯 CONTEXT ANALYSIS                                       │
+│                                                             │
+│  TEAM A (Josh's Team) - 🏆 Contender                       │
+│  ├─ Gaining: Elite WR (need)                              │
+│  ├─ Losing: RB depth + future picks                       │
+│  └─ Verdict: Mortgaging future to win now ✓               │
+│                                                             │
+│  TEAM B (Mike's Monsters) - 🌱 Rebuilding                  │
+│  ├─ Gaining: Young RB + 2 premium picks                   │
+│  ├─ Losing: Best player                                   │
+│  └─ Verdict: Good rebuild haul ✓                          │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  💡 BOTTOM LINE                                            │
+│                                                             │
+│  "Fair trade. Team A slightly overpays by value, but      │
+│   Chase is a league-winner for a contender. Team B gets   │
+│   solid rebuild capital. Both teams achieve their goals." │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 5: Historical Comparison
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  📜 SIMILAR TRADES                                         │
+│                                                             │
+│  Recent Ja'Marr Chase trades across LeaguePay leagues:    │
+│                                                             │
+│  • Chase → Breece + 2025 1st + 2026 1st (12-team SF)     │
+│  • Chase → Bijan + 2025 1st (10-team SF)                 │
+│  • Chase + 2nd → CeeDee + 2025 1st (12-team SF)          │
+│                                                             │
+│  Your offer is in line with market. ✓                     │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 6: Share & Execute
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  [📥 Download Image]  [🐦 Share]  [🔗 Copy Link]           │
+│                                                             │
+│  ─────────────────────────────────────────────────────     │
+│                                                             │
+│  Ready to make this trade?                                 │
+│                                                             │
+│  [✓ Both Parties Confirm] → Posts to Sleeper (Future)    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Shareable Results Image
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│         🔄 DYNASTY TRADE ANALYSIS                          │
+│                                                             │
+│         Team A (Josh)         Team B (Mike)                │
+│         ─────────────         ─────────────                │
+│         Breece Hall           Ja'Marr Chase                │
+│         2025 1st                                           │
+│         2025 2nd                                           │
+│                                                             │
+│         Value: $942           Value: $847                  │
+│                                                             │
+│         ───────────────────────────────────                │
+│                                                             │
+│         📈 TEAM A WINS BY 11%                              │
+│                                                             │
+│         ───────────────────────────────────                │
+│         leaguepay.gg/trade                                 │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Advanced Features (Future)
+
+### Trade Finder / Suggestions
+
+“Who should I trade with?”
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  🔍 TRADE FINDER                                           │
+│                                                             │
+│  You want to acquire: [Ja'Marr Chase]                     │
+│                                                             │
+│  Here's who might trade him:                              │
+│                                                             │
+│  Mike's Monsters (🌱 Rebuilding)                          │
+│  └─ Might want: Picks + young RB                          │
+│  └─ Suggested offer: Breece + 1st + 2nd                   │
+│  └─ Success likelihood: 72%                               │
+│                                                             │
+│  [Send Trade Offer]                                        │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Trade History
+
+Track all trades in your league:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  📜 DYNASTY BROS TRADE HISTORY                             │
+│                                                             │
+│  2024 Season:                                              │
+│  • Week 8: Josh → Mike (Breece for Chase) - Team A +11%  │
+│  • Week 6: Dan → Pat (2 1sts for Bijan) - Even           │
+│  • Week 3: Sarah → Chris (Kelce for 2nd) - Team B +24%   │
+│                                                             │
+│  Biggest Winner: Dan (+$847 net value gained)             │
+│  Biggest Loser: Chris (-$612 net value lost)              │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Technical Notes
+
+### Player Value Sources
+
+**Primary: FantasyCalc API (No key required)**
+
+```
+GET https://api.fantasycalc.com/values/current?isDynasty=true&numQbs=2&numTeams=12&ppr=0.5
+```
+
+|Parameter  |Options   |Description              |
+|-----------|----------|-------------------------|
+|`isDynasty`|true/false|Dynasty vs redraft values|
+|`numQbs`   |1, 2      |1QB vs Superflex         |
+|`numTeams` |10, 12, 14|League size              |
+|`ppr`      |0, 0.5, 1 |PPR scoring              |
+
+**Response includes:** Player name, position, team, value, rank, trend
+
+-----
+
+**Secondary: DynastyProcess (Open Data CSV)**
+
+```
+https://raw.githubusercontent.com/dynastyprocess/data/master/files/values.csv
+https://raw.githubusercontent.com/dynastyprocess/data/master/files/values-players.csv
+https://raw.githubusercontent.com/dynastyprocess/data/master/files/values-picks.csv
+```
+
+**Fields:** player, pos, team, age, draft_year, ecr_1qb, ecr_2qb, value_1qb, value_2qb
+
+Free, open source, no restrictions. Update daily via cron job.
+
+-----
+
+**Why NOT KeepTradeCut:**
+
+KTC explicitly states “no API” in their FAQ. Everyone else (Dynasty Daddy, etc.) scrapes them, which:
+
+- Violates ToS
+- Could break anytime
+- They could block you
+
+Using FantasyCalc + DynastyProcess gives us legitimate data sources.
+
+-----
+
+**Display Strategy:**
+
+Show multiple sources, let users choose preference:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  Value Source: [FantasyCalc ▼]                             │
+│                                                             │
+│  Options:                                                  │
+│  • FantasyCalc (algorithm from 1M+ real trades)           │
+│  • DynastyProcess (ECR-based model)                       │
+│  • LeaguePay Values (coming soon)                         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+**Long-term: Build LeaguePay Values**
+
+As we collect trade data from our marketplace + user leagues:
+
+- Track every trade that happens
+- Build proprietary value model
+- “LeaguePay Values” becomes a differentiator
+- Based on actual transaction data, not crowdsourced opinions
+
+Timeline: 6-12 months after launch, once we have sufficient trade volume.
+
+### Sleeper Integration
+
+API endpoints needed:
+
+- Get league rosters
+- Get league settings (SF, TEP, etc.)
+- Get draft picks ownership
+- (Future) Push trade to league
+
+### Data Storage
+
+Save all trades analyzed (anonymized):
+
+- Track market trends
+- Improve suggestions
+- Build “similar trades” database
+
+-----
+
+## Cross-Sell Opportunities
+
+### From Trade Calculator to Payments
+
+```
+"Dynasty Bros is on LeaguePay!"
+"Collecting dues? Instant payouts? Side bets?"
+[Set Up Payments →]
+```
+
+### From Trade Calculator to Marketplace
+
+If analysis shows team is rebuilding:
+
+```
+"Thinking of blowing it up?"
+[List Your Team for Sale →]
+```
+
+### From Trade Calculator to Valuation
+
+```
+"Want to see your full team value?"
+[Value My Team →]
+```
+
+-----
+
+## URL Structure
+
+```
+leaguepay.gg/value                    → Valuation tool home
+leaguepay.gg/value/sleeper/123456     → Specific league valuation
+leaguepay.gg/value/sleeper/123456/josh → Specific team valuation
+
+leaguepay.gg/trade                    → Trade calculator home
+leaguepay.gg/trade/abc123             → Shareable trade analysis
+```
+
+-----
+
+## Build Priority
+
+**Phase 1 (MVP):**
+
+1. Sleeper import (rosters + picks)
+1. Basic valuation (FantasyCalc API + DynastyProcess)
+1. Trade calculator with value comparison
+1. Shareable results image
+
+**Phase 2:**
+
+1. Team archetypes
+1. League-wide valuation view
+1. Context analysis (“good trade for a contender”)
+1. Similar trades database
+
+**Phase 3:**
+
+1. Trade finder / suggestions
+1. Trade history tracking
+1. Custom value rankings
+1. Sleeper trade execution
+
+-----
+
+## Success Metrics
+
+|Metric                   |Target|
+|-------------------------|------|
+|Valuations per week      |1,000+|
+|Trades analyzed per week |5,000+|
+|Conversion to marketplace|5%    |
+|Conversion to payments   |2%    |
+|Share rate               |20%   |

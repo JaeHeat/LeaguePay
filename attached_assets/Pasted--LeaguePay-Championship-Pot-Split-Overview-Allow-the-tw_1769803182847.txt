@@ -1,0 +1,717 @@
+# LeaguePay Championship Pot Split
+
+## Overview
+
+Allow the two teams in the championship game to negotiate and agree on a custom pot split before the game, independent of the commissioner’s original payout structure.
+
+**Why this matters:**
+
+- Happens constantly via informal Venmo deals after games
+- Reduces stress - both finalists can lock in guaranteed money
+- Risk management for owners with injured stars or bad matchups
+- Creates revenue opportunity (small fee for split changes)
+- Differentiator vs LeagueSafe (they don’t have this)
+
+-----
+
+## The Problem Today
+
+```
+Original payout structure:
+• 1st place: $800
+• 2nd place: $200
+
+Championship matchup:
+• Team A (projected 145) vs Team B (projected 142)
+
+Team B's star RB is questionable with a hamstring injury.
+Team B would love to lock in $400 guaranteed instead of 
+risking walking away with just $200.
+
+Team A is risk-averse and would take $500 guaranteed 
+over the variance of winner-take-all.
+
+Current solution: They text each other, play the game,
+then Venmo the difference. Awkward, no enforcement,
+trust-based.
+```
+
+-----
+
+## The Solution
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏆 CHAMPIONSHIP WEEK                                       │
+│                                                             │
+│  You've made the championship game!                        │
+│                                                             │
+│  Current payout structure:                                 │
+│  • Winner: $800                                            │
+│  • Runner-up: $200                                         │
+│                                                             │
+│  [Propose Pot Split with Opponent]                         │
+│                                                             │
+│  Note: Both teams must agree to any split change.          │
+│  Original payouts remain if no agreement is reached.       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## User Flow
+
+### Step 1: Propose a Split
+
+Either finalist can initiate.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  PROPOSE CHAMPIONSHIP SPLIT                                 │
+│                                                             │
+│  Total prize pool: $1,000                                  │
+│                                                             │
+│  Current structure:                                        │
+│  • Winner: $800 (80%)                                      │
+│  • Runner-up: $200 (20%)                                   │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Your proposed split:                                      │
+│                                                             │
+│  If YOU win:        $[600____]                             │
+│  If THEY win:       $[400____]  (auto-calculated)          │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  What this means:                                          │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ YOU WIN THE GAME:                                   │   │
+│  │   You get: $600 (was $800)                         │   │
+│  │   They get: $400 (was $200)                        │   │
+│  │                                                     │   │
+│  │ THEY WIN THE GAME:                                 │   │
+│  │   You get: $400 (was $200)                         │   │
+│  │   They get: $600 (was $800)                        │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Guaranteed minimum for you: $400                          │
+│  Guaranteed minimum for them: $400                         │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Optional message:                                         │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ "Let's both lock in $400 minimum? Good luck! 🤝"    │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Send Proposal]                            [Cancel]       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 2: Opponent Reviews
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🔔 CHAMPIONSHIP SPLIT PROPOSAL                             │
+│                                                             │
+│  @TeamA proposed a pot split for the championship!         │
+│                                                             │
+│  Total prize pool: $1,000                                  │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │           CURRENT          →        PROPOSED        │   │
+│  ├─────────────────────────────────────────────────────┤   │
+│  │ If YOU win:                                         │   │
+│  │   You: $800                →        You: $600       │   │
+│  │   Them: $200               →        Them: $400      │   │
+│  ├─────────────────────────────────────────────────────┤   │
+│  │ If THEY win:                                        │   │
+│  │   You: $200                →        You: $400       │   │
+│  │   Them: $800               →        Them: $600      │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Your guaranteed minimum: $400 (was $200)                  │
+│  Your maximum upside: $600 (was $800)                      │
+│                                                             │
+│  Their message:                                             │
+│  "Let's both lock in $400 minimum? Good luck! 🤝"          │
+│                                                             │
+│  ⏰ Expires: Saturday 8pm ET (before games lock)           │
+│                                                             │
+│  [Accept Split]    [Counter]    [Decline]                  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 3a: Accept
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ✅ SPLIT AGREED                                            │
+│                                                             │
+│  Championship pot split confirmed!                         │
+│                                                             │
+│  New payout structure:                                     │
+│  • Winner: $600                                            │
+│  • Runner-up: $400                                         │
+│                                                             │
+│  Both teams are now guaranteed at least $400.              │
+│                                                             │
+│  Good luck in the championship! 🏆                         │
+│                                                             │
+│  [View Matchup]                                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Step 3b: Counter
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  COUNTER PROPOSAL                                           │
+│                                                             │
+│  Their proposal: 60/40 split ($600/$400)                   │
+│                                                             │
+│  Your counter:                                             │
+│                                                             │
+│  If YOU win:        $[650____]                             │
+│  If THEY win:       $[350____]  (auto-calculated)          │
+│                                                             │
+│  ─────────────────────────────────────────────────────────  │
+│                                                             │
+│  Summary:                                                   │
+│  • Your guaranteed minimum: $350                           │
+│  • Their guaranteed minimum: $350                          │
+│                                                             │
+│  Message:                                                   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │ "I'm favored, how about 65/35? Still guaranteed $"  │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Send Counter]                             [Cancel]       │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Split Types
+
+### 1. Symmetric Split (Most Common)
+
+Both teams agree to same winner/runner-up amounts regardless of who wins.
+
+```
+Original: $800 / $200
+Proposed: $600 / $400
+
+If Team A wins: A gets $600, B gets $400
+If Team B wins: B gets $600, A gets $400
+
+Both guaranteed: $400 minimum
+```
+
+### 2. Asymmetric Split (Handicap)
+
+Favored team takes less upside in exchange for underdog taking more risk.
+
+```
+Original: $800 / $200
+
+Team A (favored) proposes:
+If I win: I get $550, you get $450
+If you win: You get $700, I get $300
+
+Team A thinking: "I'll probably win, so I'll take slightly less
+upside ($550 vs $800) to guarantee myself $300 instead of $200"
+
+Team B thinking: "I get more if I pull the upset ($700 vs $800)
+and still get $450 if I lose (vs $200). Worth it."
+```
+
+### 3. Even Split (Full Chop)
+
+True 50/50 regardless of outcome.
+
+```
+Original: $800 / $200
+Proposed: $500 / $500
+
+Both get $500 no matter who wins.
+Game becomes meaningless financially (but still for glory!).
+```
+
+-----
+
+## Split Constraints
+
+### Business Rules
+
+|Rule            |Value                             |Rationale                  |
+|----------------|----------------------------------|---------------------------|
+|Minimum per team|10% of pool                       |Can’t split $990/$10       |
+|Maximum per team|90% of pool                       |Must be meaningful change  |
+|Deadline        |First kickoff of championship week|Can’t change mid-game      |
+|Counter limit   |3 rounds each                     |Prevent endless negotiation|
+|Expiry          |24 hours per proposal             |Keep things moving         |
+
+### Validation Examples
+
+```
+Pool: $1,000
+
+✅ Valid: $600 / $400 (60/40)
+✅ Valid: $550 / $450 (55/45)
+✅ Valid: $500 / $500 (50/50)
+✅ Valid: $700 / $300 (70/30)
+
+❌ Invalid: $950 / $50 (95/5 - exceeds 90% max)
+❌ Invalid: $800 / $200 (same as original - no change)
+❌ Invalid: $1,100 / $400 (exceeds pool)
+```
+
+-----
+
+## Pricing: Free
+
+**Championship splits are completely free.** No fees.
+
+### Why Free?
+
+1. **Friction kills usage** - Even $5 makes people just Venmo each other after the game instead
+1. **Lock-in is the value** - Users negotiating splits on your platform are deeply embedded. That’s worth more than a few bucks.
+1. **Zero marginal cost** - It’s just a database update. No Stripe fees, no support overhead.
+1. **Competitive differentiator** - “Free championship splits” is a feature bullet point vs competitors who don’t have it at all
+1. **Money’s already in the system** - You took your cut when the pot was collected. This just changes distribution.
+1. **These are your best users** - Championship finalists using advanced features are also the ones most likely to use side bets (where you DO make money), come back next year, and refer friends.
+
+**The real play:** Make it free, market it as a feature, build goodwill and stickiness.
+
+-----
+
+## Notifications
+
+|Event          |Team A            |Team B           |Commissioner   |
+|---------------|------------------|-----------------|---------------|
+|Proposal sent  |✓ Confirmation    |✓ New proposal   |✓ FYI          |
+|Counter sent   |✓ Counter received|✓ Confirmation   |-              |
+|Accepted       |✓ Split confirmed |✓ Split confirmed|✓ Split changed|
+|Declined       |✓ Declined notice |✓ Confirmation   |-              |
+|Expired        |✓ Expired notice  |✓ Expired notice |-              |
+|Deadline passed|✓ Can’t modify    |✓ Can’t modify   |-              |
+
+### Commissioner Visibility
+
+Commissioner gets notified but has **no approval power**. This is between the two finalists.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🔔 CHAMPIONSHIP SPLIT CHANGED                              │
+│                                                             │
+│  The championship finalists agreed to modify the           │
+│  pot split:                                                │
+│                                                             │
+│  Original: Winner $800 / Runner-up $200                    │
+│  New: Winner $600 / Runner-up $400                         │
+│                                                             │
+│  This was agreed to by both @TeamA and @TeamB.             │
+│  No action required from you.                              │
+│                                                             │
+│  [View Championship Matchup]                               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Edge Cases
+
+### 1. What About 3rd Place Game?
+
+Option to enable for consolation bracket finals too.
+
+```
+Settings (user preference):
+[✓] Enable pot splits for championship
+[✓] Enable pot splits for 3rd place game
+[ ] Enable pot splits for consolation bracket
+```
+
+### 2. Split Proposed But Game Already Started
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ⚠️ SPLIT EXPIRED                                           │
+│                                                             │
+│  The championship games have started.                      │
+│  Pot split proposals can no longer be made or accepted.    │
+│                                                             │
+│  Original payout structure remains in effect:              │
+│  • Winner: $800                                            │
+│  • Runner-up: $200                                         │
+│                                                             │
+│  Good luck! 🏆                                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### 3. One Team Unresponsive
+
+Proposal expires after 24 hours. Multiple reminders sent.
+
+```
+Timeline:
+T+0h: Proposal sent
+T+6h: Reminder to opponent
+T+18h: Final reminder ("6 hours left to respond")
+T+24h: Proposal expires, original split remains
+```
+
+### 4. Multi-Week Championship
+
+For leagues with 2-week championship matchups:
+
+- Split must be agreed before Week 1 kickoff
+- Once Week 1 starts, split is locked
+- Can’t change mid-championship
+
+### 5. Dynasty/Keeper Implications
+
+Some leagues have future pick trading. Split agreement is ONLY about money, not:
+
+- Draft picks
+- FAAB
+- Any other league assets
+
+```
+Note: This pot split agreement covers prize money only.
+Any side deals involving draft picks, FAAB, or other
+league assets are not part of this agreement and should
+be handled through normal league trading.
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model ChampionshipSplit {
+  id                String              @id @default(cuid())
+  
+  // League context
+  leagueId          String
+  league            League              @relation(fields: [leagueId], references: [id])
+  season            Int                 // 2025, 2026, etc.
+  matchupType       ChampionshipType    @default(CHAMPIONSHIP)
+  
+  // Original payout (from league settings)
+  originalWinnerPayout    Int           // cents
+  originalRunnerUpPayout  Int           // cents
+  totalPool               Int           // cents
+  
+  // Participants
+  teamAUserId       String
+  teamAUser         User                @relation("SplitTeamA", fields: [teamAUserId], references: [id])
+  teamARosterId     Int
+  
+  teamBUserId       String
+  teamBUser         User                @relation("SplitTeamB", fields: [teamBUserId], references: [id])
+  teamBRosterId     Int
+  
+  // Current proposal
+  status            SplitStatus         @default(NO_PROPOSAL)
+  
+  // Proposed terms (if active proposal)
+  proposedByUserId  String?
+  proposedBy        User?               @relation("SplitProposer", fields: [proposedByUserId], references: [id])
+  
+  // The proposed split (winner/runner-up amounts)
+  proposedWinnerPayout    Int?          // cents
+  proposedRunnerUpPayout  Int?          // cents
+  proposedMessage         String?
+  proposedAt              DateTime?
+  
+  // Agreed terms (if accepted)
+  agreedWinnerPayout      Int?          // cents
+  agreedRunnerUpPayout    Int?          // cents
+  agreedAt                DateTime?
+  
+  // Deadlines
+  proposalExpiresAt       DateTime?
+  lockDeadline            DateTime      // First kickoff of championship week
+  
+  // Negotiation tracking
+  counterCount            Int           @default(0) // Max 6 total (3 each)
+  
+  // Timestamps
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+  
+  // History of proposals/counters
+  history                 SplitProposalHistory[]
+  
+  @@unique([leagueId, season, matchupType])
+}
+
+enum ChampionshipType {
+  CHAMPIONSHIP        // 1st/2nd place game
+  THIRD_PLACE        // 3rd/4th place game
+  CONSOLATION_FINAL  // Consolation bracket final
+}
+
+enum SplitStatus {
+  NO_PROPOSAL        // Neither team has proposed
+  PENDING_RESPONSE   // Proposal sent, awaiting response
+  COUNTERED          // Counter-proposal sent
+  AGREED             // Both agreed, split is official
+  DECLINED           // Explicitly declined
+  EXPIRED            // Proposal expired without response
+  LOCKED_ORIGINAL    // Deadline passed, original split applies
+}
+
+model SplitProposalHistory {
+  id                String              @id @default(cuid())
+  
+  splitId           String
+  split             ChampionshipSplit   @relation(fields: [splitId], references: [id])
+  
+  // Who made this proposal
+  proposedByUserId  String
+  proposedBy        User                @relation(fields: [proposedByUserId], references: [id])
+  
+  // Terms
+  winnerPayout      Int                 // cents
+  runnerUpPayout    Int                 // cents
+  message           String?
+  
+  // Response
+  response          ProposalResponse?
+  respondedAt       DateTime?
+  
+  createdAt         DateTime            @default(now())
+}
+
+enum ProposalResponse {
+  ACCEPTED
+  DECLINED
+  COUNTERED
+  EXPIRED
+}
+
+// ===========================================
+// ADDITIONS TO EXISTING MODELS
+// ===========================================
+
+model User {
+  // ... existing fields ...
+  
+  // Championship splits
+  splitsAsTeamA         ChampionshipSplit[]       @relation("SplitTeamA")
+  splitsAsTeamB         ChampionshipSplit[]       @relation("SplitTeamB")
+  splitsProposed        ChampionshipSplit[]       @relation("SplitProposer")
+  splitProposalHistory  SplitProposalHistory[]
+}
+
+model League {
+  // ... existing fields ...
+  
+  championshipSplits    ChampionshipSplit[]
+}
+```
+
+-----
+
+## API Routes
+
+### Split Management
+
+```typescript
+// GET /api/leagues/:leagueId/championship-split
+// Get current championship split status (if user is a finalist)
+interface ChampionshipSplitResponse {
+  eligible: boolean;                    // Is user in the championship?
+  matchupType: ChampionshipType;
+  opponent: {
+    userId: string;
+    displayName: string;
+    teamName: string;
+  };
+  originalSplit: {
+    winnerPayout: number;
+    runnerUpPayout: number;
+    totalPool: number;
+  };
+  currentStatus: SplitStatus;
+  currentProposal?: {
+    proposedBy: string;
+    winnerPayout: number;
+    runnerUpPayout: number;
+    message?: string;
+    expiresAt: string;
+  };
+  agreedSplit?: {
+    winnerPayout: number;
+    runnerUpPayout: number;
+    agreedAt: string;
+  };
+  lockDeadline: string;
+  canPropose: boolean;                  // Based on deadline, status, counter limit
+  counterCount: number;
+  maxCounters: number;
+}
+
+// POST /api/leagues/:leagueId/championship-split/propose
+// Create new proposal or counter
+interface ProposeSplitRequest {
+  winnerPayout: number;                 // cents - what winner gets
+  runnerUpPayout: number;               // cents - what runner-up gets
+  message?: string;
+}
+
+// Validation:
+// - winnerPayout + runnerUpPayout must equal totalPool
+// - Each must be between 10% and 90% of pool
+// - Must be different from current/original split
+// - Must be before lockDeadline
+// - Must not exceed counter limit
+
+// POST /api/leagues/:leagueId/championship-split/accept
+// Accept current proposal
+
+// POST /api/leagues/:leagueId/championship-split/decline
+// Decline current proposal (revert to original split)
+
+// GET /api/leagues/:leagueId/championship-split/history
+// Get all proposals/counters for this championship
+```
+
+### Notifications
+
+```typescript
+// POST /api/cron/championship-split-reminders
+// Cron job to send reminders for pending proposals
+
+// Triggers:
+// - 6 hours after proposal: First reminder
+// - 18 hours after proposal: Final reminder
+// - 24 hours after proposal: Expire and notify both parties
+```
+
+-----
+
+## Settlement Integration
+
+When championship week settles, check for agreed splits:
+
+```typescript
+async function settleChampionship(league: League, season: number) {
+  // Check for custom split
+  const customSplit = await prisma.championshipSplit.findUnique({
+    where: {
+      leagueId_season_matchupType: {
+        leagueId: league.id,
+        season,
+        matchupType: 'CHAMPIONSHIP',
+      },
+      status: 'AGREED',  // Both parties accepted
+    },
+  });
+  
+  // Determine winner from Sleeper API
+  const { winnerId, loserId } = await getChampionshipResult(league, season);
+  
+  // Use custom split if exists, otherwise original
+  const winnerPayout = customSplit?.agreedWinnerPayout ?? league.payoutStructure.first;
+  const runnerUpPayout = customSplit?.agreedRunnerUpPayout ?? league.payoutStructure.second;
+  
+  // Process payouts
+  await processPayouts([
+    { userId: winnerId, amount: winnerPayout },
+    { userId: loserId, amount: runnerUpPayout },
+  ]);
+  
+  // Log for transparency
+  if (customSplit) {
+    await logCustomSplitUsed(league.id, season, customSplit.id);
+  }
+}
+```
+
+-----
+
+## Value Proposition (Not Revenue)
+
+This feature doesn’t generate direct revenue, but it:
+
+### Increases Platform Stickiness
+
+- Users negotiating splits are deeply embedded
+- Creates habit of using LeaguePay for more than just payments
+- Memorable championship experience tied to your platform
+
+### Drives Adjacent Revenue
+
+Championship finalists who use splits are likely to:
+
+- Use side bets throughout the season (5% fee)
+- Return next season
+- Run additional leagues on the platform
+- Recommend to other commissioners
+
+### Competitive Differentiation
+
+- LeagueSafe doesn’t have this
+- Free feature = marketing bullet point
+- Solves a real pain point (awkward Venmo deals)
+
+### Reduces Support Load
+
+- Formalized process = fewer disputes
+- Clear audit trail of agreements
+- No “he said she said” about Venmo deals
+
+-----
+
+## Implementation Phases
+
+### Phase 1: MVP
+
+- Symmetric splits only (same winner/loser amounts)
+- Championship game only (no 3rd place)
+- Simple accept/decline (no counters)
+- Flat $10 fee
+
+### Phase 2: Full Feature
+
+- Counter-proposals (up to 3 each)
+- Asymmetric splits
+- 3rd place game support
+- Tiered fees by pool size
+- Proposal history view
+
+### Phase 3: Enhancements
+
+- Consolation bracket splits
+- Split templates (“Quick 60/40”)
+- Split analytics (what % of users split, common ratios)
+- “Suggest fair split” based on projections
+
+-----
+
+## Success Metrics
+
+### Usage
+
+- % of championships with split proposals
+- % of proposals accepted
+- Average # of counters before agreement
+- Decline rate
+
+### Engagement Impact
+
+- Side bet usage among split users vs non-split users
+- Retention rate of split users vs non-split users
+- Referral rate from split users
+
+### User Satisfaction
+
+- Support tickets related to splits
+- User feedback on feature
+- Repeat usage (same users splitting again next year)
+- NPS impact

@@ -1,0 +1,888 @@
+# LeaguePay Draft Lottery
+
+## Overview
+
+Four methods for determining draft order. Commissioner chooses which method their league uses. Supports traded picks - if a pick changes hands, the new owner gets whatever slot it lands on.
+
+**Trigger:** After fantasy season ends (commissioner initiates)
+
+-----
+
+## Methods
+
+|Method              |Type                        |Best For            |
+|--------------------|----------------------------|--------------------|
+|**Weighted Lottery**|NBA-style ping pong balls   |Anti-tank with drama|
+|**Pure RNG**        |Equal odds random           |Quick and fair      |
+|**Animated Race**   |100yardrush-style visual    |League event        |
+|**Max PF Anti-Tank**|Deterministic, no randomness|Dynasty default     |
+
+-----
+
+## Method 1: Weighted Lottery (NBA Style)
+
+Worse record = more ping pong balls = better odds at #1 pick. But not guaranteed.
+
+### Who’s In
+
+Non-playoff teams only. Playoff teams get picks based on finish.
+
+### Odds Table (6 Lottery Teams)
+
+|Standing   |Balls|#1 Odds|#2 Odds|#3 Odds|
+|-----------|-----|-------|-------|-------|
+|Last (12th)|25   |26.3%  |22.5%  |19.8%  |
+|11th       |20   |21.1%  |20.1%  |18.7%  |
+|10th       |15   |15.8%  |17.2%  |17.1%  |
+|9th        |12   |12.6%  |14.6%  |15.4%  |
+|8th        |8    |8.4%   |10.8%  |13.0%  |
+|7th        |5    |5.3%   |7.3%   |9.8%   |
+
+Commissioner can also customize the ball distribution.
+
+### How It Works
+
+```typescript
+interface LotteryBall {
+  teamId: string;
+  ballNumber: number;
+}
+
+function runWeightedLottery(
+  teams: { id: string; balls: number }[]
+): string[] {
+  const draftOrder: string[] = [];
+  
+  // Create ball pool
+  let ballPool: LotteryBall[] = [];
+  for (const team of teams) {
+    for (let i = 0; i < team.balls; i++) {
+      ballPool.push({ teamId: team.id, ballNumber: ballPool.length + 1 });
+    }
+  }
+  
+  // Draw for each pick
+  while (ballPool.length > 0) {
+    const drawnIndex = Math.floor(Math.random() * ballPool.length);
+    const drawnBall = ballPool[drawnIndex];
+    
+    // This team gets the next pick
+    if (!draftOrder.includes(drawnBall.teamId)) {
+      draftOrder.push(drawnBall.teamId);
+    }
+    
+    // Remove all of this team's balls
+    ballPool = ballPool.filter(b => b.teamId !== drawnBall.teamId);
+  }
+  
+  return draftOrder;
+}
+```
+
+### Reveal Experience
+
+Dramatic countdown, last pick to first pick (like NBA lottery).
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏀 DRAFT LOTTERY REVEAL                                    │
+│                                                             │
+│  Dynasty Bros 2026 Rookie Draft                            │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  Pick 1.06:  ████████████  Revealing...                    │
+│                                                             │
+│  Pick 1.05:  ░░░░░░░░░░░░                                 │
+│  Pick 1.04:  ░░░░░░░░░░░░                                 │
+│  Pick 1.03:  ░░░░░░░░░░░░                                 │
+│  Pick 1.02:  ░░░░░░░░░░░░                                 │
+│  Pick 1.01:  ░░░░░░░░░░░░                                 │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+After reveal:
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏀 DRAFT LOTTERY RESULTS                                   │
+│                                                             │
+│  Dynasty Bros 2026 Rookie Draft                            │
+│                                                             │
+│  ═══════════════════════════════════════════════════════   │
+│                                                             │
+│  1.01  🎉  Mike     (had 8.4% odds - UPSET!)              │
+│  1.02      Pat      (had 26.3% odds)                       │
+│  1.03      Chris    (had 21.1% odds)                       │
+│  1.04      Alex     (had 15.8% odds)                       │
+│  1.05      Tom      (had 12.6% odds)                       │
+│  1.06      Dan      (had 5.3% odds)                        │
+│  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─  │
+│  1.07      Kim      (playoff loser - low score)            │
+│  1.08      Jake     (playoff loser - high score)           │
+│  1.09      Rob      (4th place)                            │
+│  1.10      Dan      (3rd place)                            │
+│  1.11      Sarah    (2nd place)                            │
+│  1.12      Josh     (Champion 🏆)                          │
+│                                                             │
+│  [Share Results]  [View Replay]                            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Method 2: Pure RNG
+
+Everyone in the lottery has equal odds. Simple coin flip.
+
+### Who’s In
+
+Commissioner chooses:
+
+- Non-playoff teams only
+- All teams
+- Custom selection
+
+### How It Works
+
+```typescript
+function runPureRNG(teamIds: string[]): string[] {
+  // Fisher-Yates shuffle
+  const shuffled = [...teamIds];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+```
+
+### Display
+
+Simple results list. No drama needed.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🎲 RANDOM DRAW RESULTS                                    │
+│                                                             │
+│  Dynasty Bros 2026 Rookie Draft                            │
+│                                                             │
+│  1.01  Mike                                                │
+│  1.02  Chris                                               │
+│  1.03  Tom                                                 │
+│  1.04  Pat                                                 │
+│  1.05  Alex                                                │
+│  1.06  Dan                                                 │
+│                                                             │
+│  [Share Results]                                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Method 3: Animated Race (100yardrush Style)
+
+Visual race to the endzone. Each team is a runner. First to 100 yards gets pick 1.01.
+
+### Concept
+
+- Each team represented by an avatar on a football field
+- Every turn, each runner rushes random yards (1-10)
+- Race plays out in real time with animation
+- Finish order = draft order
+- Shareable replay link
+
+### Optional: Luck Modifier
+
+For weighted racing, commissioner can assign “luck” points:
+
+- Each luck point = 5% chance per turn of doubling rush yards
+- Worse teams get more luck (like weighted lottery but visual)
+
+### Commissioner Setup
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏈 RACE SETUP                                              │
+│                                                             │
+│  Teams in race: 6 (non-playoff teams)                      │
+│                                                             │
+│  Avatars                                                   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Mike    [Upload Avatar]  or  [Use Team Logo]       │   │
+│  │  Pat     [Upload Avatar]  or  [Use Team Logo]       │   │
+│  │  Chris   [Upload Avatar]  or  [Use Team Logo]       │   │
+│  │  Alex    [Upload Avatar]  or  [Use Team Logo]       │   │
+│  │  Tom     [Upload Avatar]  or  [Use Team Logo]       │   │
+│  │  Dan     [Upload Avatar]  or  [Use Team Logo]       │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Use luck modifier?                                        │
+│  ● No - Pure random (equal odds)                           │
+│  ○ Yes - Weight by standing                                │
+│                                                             │
+│  If yes:                                                   │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Mike  (12th)  Luck: [5]                            │   │
+│  │  Pat   (11th)  Luck: [4]                            │   │
+│  │  Chris (10th)  Luck: [3]                            │   │
+│  │  Alex  (9th)   Luck: [2]                            │   │
+│  │  Tom   (8th)   Luck: [1]                            │   │
+│  │  Dan   (7th)   Luck: [0]                            │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Speed: [Normal] [Fast] [Faster] [Fastest]                 │
+│                                                             │
+│  [Start Race 🏁]                                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Race Animation
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  🏈 DRAFT LOTTERY RACE                                        LIVE          │
+│                                                                             │
+│  0yd    10     20     30     40     50     60     70     80     90   100yd  │
+│  ├──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┤   │
+│  │                                                                     │   │
+│  │  Mike   🏃─────────────────────────────────►          72yd          │   │
+│  │                                                                     │   │
+│  │  Pat    🏃──────────────────────────►                 58yd          │   │
+│  │                                                                     │   │
+│  │  Chris  🏃──────────────────────────────────────►     81yd          │   │
+│  │                                                                     │   │
+│  │  Alex   🏃──────────────────►                         45yd          │   │
+│  │                                                                     │   │
+│  │  Tom    🏃─────────────────────────────►              65yd          │   │
+│  │                                                                     │   │
+│  │  Dan    🏃──────────────────────►                     52yd          │   │
+│  │                                                                     │   │
+│  ├──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┼──────┤   │
+│                                                                             │
+│  🔴 LIVE - Turn 14                                                         │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Finish
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  🏁 RACE FINISHED!                                          │
+│                                                             │
+│  RESULTS:                                                  │
+│                                                             │
+│  🥇 1.01  Chris   (finished turn 18)                       │
+│  🥈 1.02  Mike    (finished turn 19)                       │
+│  🥉 1.03  Tom     (finished turn 21)                       │
+│     1.04  Pat     (finished turn 22)                       │
+│     1.05  Dan     (finished turn 24)                       │
+│     1.06  Alex    (finished turn 26)                       │
+│                                                             │
+│  [Watch Replay]  [Share Results]  [Share Replay Link]      │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Implementation
+
+```typescript
+interface Runner {
+  teamId: string;
+  teamName: string;
+  avatar: string;
+  position: number; // 0-100 yards
+  luck: number; // 0-5
+  finished: boolean;
+  finishTurn: number | null;
+}
+
+interface RaceConfig {
+  minYards: number; // 1
+  maxYards: number; // 10
+  minSeconds: number; // 1
+  maxSeconds: number; // 8
+  speed: 'normal' | 'fast' | 'faster' | 'fastest';
+  fieldLength: number; // 100
+}
+
+function simulateRace(
+  runners: Runner[],
+  config: RaceConfig
+): RaceTurn[] {
+  const turns: RaceTurn[] = [];
+  let turnNumber = 0;
+  let finishOrder: string[] = [];
+  
+  while (finishOrder.length < runners.length) {
+    turnNumber++;
+    const turnResults: TurnResult[] = [];
+    
+    for (const runner of runners) {
+      if (runner.finished) continue;
+      
+      // Random yards this turn
+      let yards = randomInt(config.minYards, config.maxYards);
+      
+      // Apply luck modifier (5% per luck point to double yards)
+      if (runner.luck > 0) {
+        const luckRoll = Math.random() * 100;
+        if (luckRoll < runner.luck * 5) {
+          yards *= 2;
+        }
+      }
+      
+      runner.position = Math.min(runner.position + yards, config.fieldLength);
+      
+      // Random seconds for animation timing
+      const seconds = randomInt(config.minSeconds, config.maxSeconds);
+      
+      turnResults.push({
+        teamId: runner.teamId,
+        yards,
+        seconds,
+        newPosition: runner.position
+      });
+      
+      // Check if finished
+      if (runner.position >= config.fieldLength && !runner.finished) {
+        runner.finished = true;
+        runner.finishTurn = turnNumber;
+        finishOrder.push(runner.teamId);
+      }
+    }
+    
+    turns.push({ turnNumber, results: turnResults });
+  }
+  
+  return turns;
+}
+```
+
+### Replay System
+
+```typescript
+interface RaceReplay {
+  id: string;
+  leagueId: string;
+  season: number;
+  runners: Runner[];
+  config: RaceConfig;
+  turns: RaceTurn[];
+  finalOrder: string[];
+  createdAt: Date;
+}
+
+// Generate shareable replay URL
+function generateReplayUrl(replayId: string): string {
+  return `leaguepay.gg/draft-lottery/replay/${replayId}`;
+}
+```
+
+-----
+
+## Method 4: Max PF Anti-Tank (Dynasty Default)
+
+Deterministic. No randomness. Based on performance data.
+
+### Draft Order Logic
+
+```
+NON-PLAYOFF TEAMS (1.01 - 1.06)
+Sorted by Max Points For (lowest = best pick)
+
+1.01 = Lowest Max PF among non-playoff teams
+1.02 = 2nd Lowest Max PF
+1.03 = 3rd Lowest Max PF
+1.04 = 4th Lowest Max PF
+1.05 = 5th Lowest Max PF
+1.06 = 6th Lowest Max PF
+
+FIRST-ROUND PLAYOFF LOSERS (1.07 - 1.08)
+Sorted by their score the week they lost (lowest = better pick)
+
+1.07 = Lowest score among first-round playoff losers
+1.08 = Highest score among first-round playoff losers
+
+PLAYOFF FINISHERS (1.09 - 1.12)
+Sorted by finish, worst to best
+
+1.09 = 4th place (lost semifinal, lost 3rd place game)
+1.10 = 3rd place (lost semifinal, won 3rd place game)
+1.11 = 2nd place (runner-up)
+1.12 = 1st place (champion)
+```
+
+### Why Max PF
+
+- **Can’t tank by benching studs.** Max PF counts everyone’s points including bench.
+- **Rewards bad luck, not bad management.** If your team is good but matchups were unlucky, you don’t get punished.
+- **Discourages roster dumping.** Trading away all your players still shows up in Max PF from earlier weeks.
+
+### Data Source
+
+Pull Max PF directly from Sleeper API.
+
+```typescript
+interface MaxPFData {
+  userId: string;
+  teamName: string;
+  maxPF: number; // Season total Max Points For
+  record: { wins: number; losses: number };
+  madePlayoffs: boolean;
+  playoffFinish?: number; // 1-4
+  playoffLossWeek?: number;
+  playoffLossScore?: number;
+}
+
+function calculateMaxPFDraftOrder(
+  teams: MaxPFData[],
+  leagueSize: number
+): DraftPick[] {
+  const draftOrder: DraftPick[] = [];
+  const playoffSpots = leagueSize / 2; // typically 6 of 12
+  
+  // Non-playoff teams sorted by Max PF (ascending)
+  const nonPlayoff = teams
+    .filter(t => !t.madePlayoffs)
+    .sort((a, b) => a.maxPF - b.maxPF);
+  
+  for (let i = 0; i < nonPlayoff.length; i++) {
+    draftOrder.push({
+      pick: i + 1,
+      round: 1,
+      userId: nonPlayoff[i].userId,
+      teamName: nonPlayoff[i].teamName,
+      reason: `Max PF: ${nonPlayoff[i].maxPF.toFixed(1)} (#${i + 1} lowest)`
+    });
+  }
+  
+  // First-round playoff losers sorted by loss week score (ascending)
+  const playoffLosers = teams
+    .filter(t => t.madePlayoffs && t.playoffFinish === undefined)
+    .sort((a, b) => a.playoffLossScore - b.playoffLossScore);
+  
+  for (const loser of playoffLosers) {
+    draftOrder.push({
+      pick: draftOrder.length + 1,
+      round: 1,
+      userId: loser.userId,
+      teamName: loser.teamName,
+      reason: `Playoff loss score: ${loser.playoffLossScore.toFixed(1)}`
+    });
+  }
+  
+  // Playoff finishers (4th, 3rd, 2nd, 1st)
+  const playoffFinishers = teams
+    .filter(t => t.playoffFinish !== undefined)
+    .sort((a, b) => b.playoffFinish - a.playoffFinish); // 4th first
+  
+  for (const finisher of playoffFinishers) {
+    const label = finisher.playoffFinish === 1 ? 'Champion 🏆' :
+                  finisher.playoffFinish === 2 ? 'Runner-up' :
+                  finisher.playoffFinish === 3 ? '3rd Place' : '4th Place';
+    draftOrder.push({
+      pick: draftOrder.length + 1,
+      round: 1,
+      userId: finisher.userId,
+      teamName: finisher.teamName,
+      reason: label
+    });
+  }
+  
+  return draftOrder;
+}
+```
+
+### Display
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  📊 2026 ROOKIE DRAFT ORDER                                                │
+│  Dynasty Bros | Max PF Anti-Tank                                           │
+│                                                                             │
+│  NON-PLAYOFF TEAMS (by Max Points For)                                     │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  Pick   Team       Record    Max PF     Reason                             │
+│  ───────────────────────────────────────────────────────────────────────   │
+│  1.01   Pat        1-13      1,456.2    Lowest Max PF                      │
+│  1.02   Chris      3-11      1,512.8    2nd Lowest Max PF                  │
+│  1.03   Mike       4-10      1,578.4    3rd Lowest Max PF                  │
+│  1.04   Alex       5-9       1,623.1    4th Lowest Max PF                  │
+│  1.05   Tom        5-9       1,667.9    5th Lowest Max PF                  │
+│  1.06   Dan        6-8       1,701.3    6th Lowest Max PF                  │
+│                                                                             │
+│  FIRST-ROUND PLAYOFF LOSERS (by loss week score)                           │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  1.07   Kim        8-6       —          Playoff loss: 98.4 pts (Week 15)   │
+│  1.08   Jake       7-7       —          Playoff loss: 134.2 pts (Week 15)  │
+│                                                                             │
+│  PLAYOFF FINISHERS                                                         │
+│  ═══════════════════════════════════════════════════════════════════════   │
+│                                                                             │
+│  1.09   Rob        9-5       —          4th Place                          │
+│  1.10   Dan        8-6       —          3rd Place                          │
+│  1.11   Sarah      10-4      —          Runner-up                          │
+│  1.12   Josh       11-3      —          Champion 🏆                        │
+│                                                                             │
+│  [Share Draft Order]                                                       │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Traded Picks
+
+Picks can be traded. The new owner inherits whatever slot the pick lands on.
+
+### How It Works
+
+```
+Josh trades his 2026 1st round pick to Mike.
+Josh wins the championship → his pick is 1.12.
+Mike now owns pick 1.12.
+```
+
+### Display with Traded Picks
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  1.12   Josh's pick → OWNED BY MIKE                       │
+│         (Champion 🏆)                                      │
+│         Originally: Josh | Traded: Week 8, 2025            │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### Database
+
+```typescript
+interface TradedPick {
+  originalOwnerId: string;
+  currentOwnerId: string;
+  season: number;
+  round: number;
+  tradedAt: Date;
+  tradeId: string; // Reference to the trade transaction
+}
+```
+
+-----
+
+## Commissioner Setup Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  DRAFT LOTTERY SETUP                                        │
+│                                                             │
+│  Dynasty Bros - 2026 Rookie Draft                          │
+│                                                             │
+│  Select draft order method:                                │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  🏀 Weighted Lottery (NBA Style)                    │   │
+│  │  Worse record = better odds, but not guaranteed     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  🎲 Pure RNG                                        │   │
+│  │  Everyone has equal odds                            │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  🏈 Animated Race                                   │   │
+│  │  Visual race to the endzone. Make it an event!      │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  📊 Max PF Anti-Tank (Recommended for Dynasty)      │   │
+│  │  Based on Max Points For. No luck, no tanking.      │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  [Continue →]                                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### After Method Selected
+
+**For Weighted Lottery:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  WEIGHTED LOTTERY SETUP                                     │
+│                                                             │
+│  Teams in lottery: Non-playoff teams (6)                   │
+│                                                             │
+│  Ball distribution:                                        │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Pat    (12th)   [25] balls   26.3%                 │   │
+│  │  Chris  (11th)   [20] balls   21.1%                 │   │
+│  │  Mike   (10th)   [15] balls   15.8%                 │   │
+│  │  Alex   (9th)    [12] balls   12.6%                 │   │
+│  │  Tom    (8th)    [ 8] balls    8.4%                 │   │
+│  │  Dan    (7th)    [ 5] balls    5.3%                 │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Presets: [NBA Default] [Steep] [Flat] [Custom]            │
+│                                                             │
+│  [Run Lottery 🎰]                                          │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**For Animated Race:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  RACE SETUP                                                 │
+│                                                             │
+│  Teams racing: Non-playoff teams (6)                       │
+│                                                             │
+│  Avatars (optional):                                       │
+│  ┌─────────────────────────────────────────────────────┐   │
+│  │  Pat    [Upload]  or  [Default]                     │   │
+│  │  Chris  [Upload]  or  [Default]                     │   │
+│  │  Mike   [Upload]  or  [Default]                     │   │
+│  │  Alex   [Upload]  or  [Default]                     │   │
+│  │  Tom    [Upload]  or  [Default]                     │   │
+│  │  Dan    [Upload]  or  [Default]                     │   │
+│  └─────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Luck modifier?                                            │
+│  ○ No - Pure random                                        │
+│  ● Yes - Weight by standing                                │
+│                                                             │
+│  Speed: ○ Normal  ● Fast  ○ Faster  ○ Fastest             │
+│                                                             │
+│  [Start Race 🏁]                                           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**For Max PF Anti-Tank:**
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  MAX PF DRAFT ORDER                                         │
+│                                                             │
+│  Pulling data from Sleeper...                              │
+│                                                             │
+│  ✓ Standings loaded                                        │
+│  ✓ Max PF calculated                                       │
+│  ✓ Playoff results loaded                                  │
+│  ✓ Traded picks applied                                    │
+│                                                             │
+│  [View Draft Order]                                        │
+│                                                             │
+│  Note: This method is deterministic. No randomness.        │
+│  Draft order is based purely on league data.               │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Multi-Round Support
+
+Draft order applies to all rounds with configurable formats:
+
+### Round Order Formats
+
+|Format                  |Description                          |
+|------------------------|-------------------------------------|
+|**Linear**              |Same order every round (1,2,3…1,2,3…)|
+|**Snake**               |Reverses each round (1,2,3…3,2,1…)   |
+|**Third Round Reversal**|Linear R1-R2, snake from R3+         |
+
+Commissioner sets this independently of the lottery method.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ROUND FORMAT                                               │
+│                                                             │
+│  How should draft order work across rounds?                │
+│                                                             │
+│  ○ Linear (same order every round)                         │
+│  ● Snake (reverses each round)                             │
+│  ○ Third Round Reversal                                    │
+│                                                             │
+│  Preview:                                                  │
+│  Round 1: Pat → Chris → Mike → Alex → Tom → Dan           │
+│  Round 2: Dan → Tom → Alex → Mike → Chris → Pat           │
+│  Round 3: Pat → Chris → Mike → Alex → Tom → Dan           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+-----
+
+## Database Schema
+
+```prisma
+model DraftLottery {
+  id                String            @id @default(cuid())
+  
+  leagueId          String
+  league            League            @relation(fields: [leagueId], references: [id])
+  
+  season            Int               // 2026
+  
+  // Method
+  method            DraftLotteryMethod
+  
+  // Settings (varies by method)
+  settings          Json
+  // Weighted: { balls: { teamId: number }[] }
+  // Race: { luck: { teamId: number }[], speed: string }
+  // MaxPF: {}
+  // RNG: {}
+  
+  // Round format
+  roundFormat        RoundFormat       @default(SNAKE)
+  
+  // Results
+  status            LotteryStatus     @default(PENDING)
+  results           Json?             // Final draft order array
+  
+  // Race replay (Method 3 only)
+  raceReplay        Json?
+  
+  // Timestamps
+  createdAt         DateTime          @default(now())
+  executedAt        DateTime?
+  
+  // Picks
+  draftPicks        DraftPick[]
+  
+  @@unique([leagueId, season])
+}
+
+enum DraftLotteryMethod {
+  WEIGHTED_LOTTERY
+  PURE_RNG
+  ANIMATED_RACE
+  MAX_PF_ANTI_TANK
+}
+
+enum RoundFormat {
+  LINEAR
+  SNAKE
+  THIRD_ROUND_REVERSAL
+}
+
+enum LotteryStatus {
+  PENDING         // Not yet run
+  COMPLETED       // Results finalized
+}
+
+model DraftPick {
+  id                String        @id @default(cuid())
+  
+  lotteryId         String
+  lottery           DraftLottery  @relation(fields: [lotteryId], references: [id])
+  
+  // Pick info
+  round             Int
+  pickInRound       Int           // 1-12
+  overallPick       Int           // 1-48 (for 4 rounds of 12)
+  
+  // Original owner (based on lottery/standing)
+  originalOwnerId   String
+  originalOwner     User          @relation("OriginalPicks", fields: [originalOwnerId], references: [id])
+  
+  // Current owner (may differ if traded)
+  currentOwnerId    String
+  currentOwner      User          @relation("OwnedPicks", fields: [currentOwnerId], references: [id])
+  
+  // Reason for slot
+  reason            String        // "Lowest Max PF", "Lottery: 26.3% odds", "Champion", etc.
+  
+  // Trade info
+  wasTradedAway     Boolean       @default(false)
+  tradedAt          DateTime?
+  
+  @@unique([lotteryId, round, pickInRound])
+  @@index([lotteryId])
+  @@index([currentOwnerId])
+}
+```
+
+-----
+
+## API Routes
+
+```typescript
+// POST /api/leagues/:leagueId/draft-lottery
+// Create/configure draft lottery
+interface CreateLotteryRequest {
+  season: number;
+  method: 'WEIGHTED_LOTTERY' | 'PURE_RNG' | 'ANIMATED_RACE' | 'MAX_PF_ANTI_TANK';
+  roundFormat: 'LINEAR' | 'SNAKE' | 'THIRD_ROUND_REVERSAL';
+  settings: {
+    // Weighted lottery
+    balls?: { teamId: string; count: number }[];
+    // Race
+    luck?: { teamId: string; value: number }[];
+    speed?: string;
+    avatars?: { teamId: string; url: string }[];
+    // Max PF - no additional settings needed
+  };
+  totalRounds: number; // How many rounds in the draft
+}
+
+// POST /api/leagues/:leagueId/draft-lottery/run
+// Execute the lottery
+interface RunLotteryResponse {
+  success: boolean;
+  draftOrder: {
+    pick: number;
+    round: number;
+    pickInRound: number;
+    originalOwner: { id: string; name: string };
+    currentOwner: { id: string; name: string };
+    traded: boolean;
+    reason: string;
+  }[];
+  // For animated race
+  raceReplay?: {
+    replayId: string;
+    replayUrl: string;
+    turns: RaceTurn[];
+  };
+}
+
+// GET /api/leagues/:leagueId/draft-lottery/:season
+// Get lottery results
+interface LotteryResultsResponse {
+  method: string;
+  roundFormat: string;
+  executedAt: string;
+  draftBoard: {
+    round: number;
+    picks: {
+      pickInRound: number;
+      overallPick: number;
+      originalOwner: { id: string; name: string };
+      currentOwner: { id: string; name: string };
+      traded: boolean;
+      reason: string;
+    }[];
+  }[];
+  raceReplayUrl?: string;
+}
+
+// GET /api/draft-lottery/replay/:replayId
+// Get race replay data for viewing
+interface ReplayResponse {
+  runners: Runner[];
+  config: RaceConfig;
+  turns: RaceTurn[];
+  finalOrder: string[];
+}
+```
+
+-----
+
+## Success Metrics
+
+- Method distribution (which methods are most popular)
+- Race replay views and shares
+- Lottery participation (did league members tune in)
+- Commissioner satisfaction with draft order fairness
