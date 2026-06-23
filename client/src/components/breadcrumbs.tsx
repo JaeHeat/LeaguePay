@@ -72,12 +72,6 @@ export function useBreadcrumbs() {
   const [isSquaresGrid, squaresParams] = useRoute("/squares/:id");
   const [isMarketplace] = useRoute("/marketplace");
   const [isCreateLeague] = useRoute("/create-league");
-  const [isDraftLottery] = useRoute("/draft-lottery");
-  const [isDynastyValuation] = useRoute("/dynasty-valuation");
-  const [isDynastyPortfolio] = useRoute("/dynasty-portfolio");
-  const [isPowerRankings] = useRoute("/power-rankings");
-  const [isTradeCalculator] = useRoute("/trade-calculator");
-  const [isPlayoffProbabilities] = useRoute("/playoff-probabilities");
   const [isAdmin] = useRoute("/admin");
 
   const getBreadcrumbs = (leagueName?: string, squaresName?: string): BreadcrumbItem[] => {
@@ -110,24 +104,6 @@ export function useBreadcrumbs() {
     }
     if (isCreateLeague) {
       return [{ label: "Create League" }];
-    }
-    if (isDraftLottery) {
-      return [{ label: "Draft Lottery" }];
-    }
-    if (isDynastyValuation) {
-      return [{ label: "Dynasty Valuation" }];
-    }
-    if (isDynastyPortfolio) {
-      return [{ label: "Dynasty Portfolio" }];
-    }
-    if (isPowerRankings) {
-      return [{ label: "Power Rankings" }];
-    }
-    if (isTradeCalculator) {
-      return [{ label: "Trade Calculator" }];
-    }
-    if (isPlayoffProbabilities) {
-      return [{ label: "Playoff Probabilities" }];
     }
     if (isAdmin) {
       return [{ label: "Admin" }];

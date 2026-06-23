@@ -59,12 +59,10 @@ export function PublicHeader({ title, backLink, backLabel }: PublicHeaderProps) 
             <ThemeToggle />
             {user ? (
               <div className="flex items-center gap-2">
-                <Link href="/dashboard">
-                  <Button variant="ghost" size="sm" data-testid="button-dashboard">
+                <Button variant="ghost" size="sm" data-testid="button-dashboard" asChild><Link href="/dashboard">
                     <User className="w-4 h-4 mr-2" />
                     Dashboard
-                  </Button>
-                </Link>
+                </Link></Button>
                 <NotificationBell />
                 <WalletBadge />
                 <Button variant="ghost" size="icon" onClick={() => logout()} data-testid="button-logout">
@@ -72,11 +70,11 @@ export function PublicHeader({ title, backLink, backLabel }: PublicHeaderProps) 
                 </Button>
               </div>
             ) : (
-              <a href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
-                <Button data-testid="button-sign-in">
+              <Button data-testid="button-sign-in" asChild>
+                <Link href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
                   Sign In
-                </Button>
-              </a>
+                </Link>
+              </Button>
             )}
           </div>
 
@@ -107,18 +105,16 @@ export function PublicHeader({ title, backLink, backLabel }: PublicHeaderProps) 
                 <div className="flex flex-col gap-2 mt-6">
                   {user ? (
                     <>
-                      <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)}>
-                        <Button variant="ghost" className="w-full justify-start gap-3" data-testid="button-dashboard-mobile">
+                      <Button variant="ghost" className="w-full justify-start gap-3" data-testid="button-dashboard-mobile" asChild><Link href="/dashboard" onClick={() => setMobileMenuOpen(false)}>
+                        
                           <LayoutDashboard className="w-4 h-4" />
                           Dashboard
-                        </Button>
-                      </Link>
-                      <Link href="/wallet" onClick={() => setMobileMenuOpen(false)}>
-                        <Button variant="ghost" className="w-full justify-start gap-3" data-testid="button-wallet-mobile">
+                      </Link></Button>
+                      <Button variant="ghost" className="w-full justify-start gap-3" data-testid="button-wallet-mobile" asChild><Link href="/wallet" onClick={() => setMobileMenuOpen(false)}>
+                        
                           <Wallet className="w-4 h-4" />
                           Wallet
-                        </Button>
-                      </Link>
+                      </Link></Button>
                       <div className="border-t my-2" />
                       <div className="flex items-center justify-between px-4 py-2">
                         <span className="text-sm text-muted-foreground">Theme</span>
@@ -145,14 +141,14 @@ export function PublicHeader({ title, backLink, backLabel }: PublicHeaderProps) 
                         <ThemeToggle />
                       </div>
                       <div className="border-t my-2" />
-                      <a
-                        href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-                        onClick={() => setMobileMenuOpen(false)}
-                      >
-                        <Button className="w-full" data-testid="button-sign-in-mobile">
+                      <Button className="w-full" data-testid="button-sign-in-mobile" asChild>
+                        <Link
+                          href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                          onClick={() => setMobileMenuOpen(false)}
+                        >
                           Sign In
-                        </Button>
-                      </a>
+                        </Link>
+                      </Button>
                     </>
                   )}
                 </div>

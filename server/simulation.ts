@@ -61,7 +61,7 @@ export async function runPlayoffSimulation(leagueId: string, sleeperId: string) 
     runAt: new Date(),
   });
   
-  const results = runMonteCarloSimulation(
+  const results = await runMonteCarloSimulation(
     standings,
     remainingSchedule,
     powerRatings,
@@ -194,14 +194,14 @@ export interface LockedResult {
   winnerId: number;
 }
 
-function runMonteCarloSimulation(
+async function runMonteCarloSimulation(
   standings: Standing[],
   remainingSchedule: RemainingMatchup[],
   powerRatings: Map<number, number>,
   playoffSpots: number,
   byeSpots: number,
   lockedResults?: LockedResult[]
-): Map<number, SimulationResult[]> {
+): Promise<Map<number, SimulationResult[]>> {
   const results = new Map<number, SimulationResult[]>();
   
   const lockedMap = new Map<string, number>();
@@ -217,8 +217,11 @@ function runMonteCarloSimulation(
   }
   
   for (let i = 0; i < SIMULATIONS; i++) {
+    // Yield to the event loop periodically so this CPU-bound 10k-iteration sim doesn't starve
+    // other requests (it runs in the daily 6 AM job).
+    if (i > 0 && i % 1000 === 0) await new Promise<void>((r) => setImmediate(r));
     const simStandings = standings.map(s => ({ ...s }));
-    
+
     for (const matchup of remainingSchedule) {
       const key = `${matchup.week}-${Math.min(matchup.team1RosterId, matchup.team2RosterId)}-${Math.max(matchup.team1RosterId, matchup.team2RosterId)}`;
       const lockedWinner = lockedMap.get(key);
@@ -469,7 +472,7 @@ export async function runWhatIfSimulation(leagueId: string, sleeperId: string, l
   const powerRatings = calculatePowerRatings(standings, rosters);
   const remainingSchedule = buildRemainingSchedule(schedule, currentWeek, playoffWeekStart);
   
-  const results = runMonteCarloSimulation(
+  const results = await runMonteCarloSimulation(
     standings,
     remainingSchedule,
     powerRatings,

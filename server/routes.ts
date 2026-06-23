@@ -2,9 +2,20 @@ import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
+import rateLimit from "express-rate-limit";
+
+// Strict limiter for money-moving endpoints (withdrawals): cap attempts per IP to blunt
+// rapid-fire abuse on top of the atomic balance guards.
+const moneyMovementLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  message: { message: "Too many requests. Please wait a moment and try again." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
 import { eq, and, sql } from "drizzle-orm";
 import { db } from "./db";
-import { members, payouts, walletTransactions, leagueSeasons, weeklyWinners, seasonAwards, users, payments, leagues, orphanTeamTransfers, weeklyChallenges, userBettingPreferences, userBettingVolume, userBettingStats, getTierFromVolume, getFeeRateFromTier, SIDE_BET_LIMITS, BETTING_TIER_THRESHOLDS, SPLIT_CONSTRAINTS, championshipSplits, splitProposalHistory, squaresGrids, squares, squaresPayouts, SQUARES_FEE_PERCENT, PAYOUT_PRESETS, type Quarter, pendingMembers, payoutProposals, payoutVotes, marketplaceListings, listingClaims, listingMessages, listingWaitlist, notifications, rankingsSnapshots, supportTickets, ticketMessages, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, sharedLotteryResultsTable } from "@shared/schema";
+import { members, payouts, walletTransactions, leagueSeasons, weeklyWinners, seasonAwards, users, payments, leagues, orphanTeamTransfers, SPLIT_CONSTRAINTS, championshipSplits, splitProposalHistory, squaresGrids, squares, squaresPayouts, SQUARES_FEE_PERCENT, PAYOUT_PRESETS, type Quarter, pendingMembers, payoutProposals, payoutVotes, marketplaceListings, listingClaims, listingMessages, listingWaitlist, notifications, rankingsSnapshots, supportTickets, ticketMessages, TICKET_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES, sharedLotteryResultsTable } from "@shared/schema";
 import { sendPaymentInvoiceEmail, sendReceiptEmail } from "./email";
 import { lt, desc, inArray, or } from "drizzle-orm";
 import { storage } from "./storage";
@@ -16,6 +27,10 @@ import { runPlayoffSimulation } from "./simulation";
 import { runLottery, type TeamStanding } from "./lottery";
 import { DRAFT_LOTTERY_METHODS, ROUND_FORMATS, type DraftLotteryMethod, type RoundFormat, insertDraftLotterySchema } from "@shared/schema";
 import { getUncachableStripeClient, getStripePublishableKey } from "./stripeClient";
+import { sendStripePayout, REAL_PAYOUTS_ENABLED, getConnectBalance } from "./payouts";
+import { verifyTotp, hashRecoveryCode } from "./totp";
+import { authStorage } from "./replit_integrations/auth/storage";
+import { evaluateGeoAsync, restrictedStatesFor } from "./geo";
 import { WebhookHandlers } from "./webhookHandlers";
 import { startTradeEnforcementJobs } from "./tradeEnforcement";
 import { formatCurrency, convertAmount } from "@shared/currencies";
@@ -24,12 +39,18 @@ import valuationRoutes from "./valuation-routes";
 
 function stripPasswordHash(user: any) {
   if (!user) return user;
-  const { passwordHash, password_hash, ...safeUser } = user;
+  // Strip every server-only secret before returning a user to the client.
+  const {
+    passwordHash, password_hash, resetToken, resetTokenExpiry,
+    emailVerificationToken, emailVerificationExpiry, totpSecret, totpRecoveryCodes,
+    ...safeUser
+  } = user;
   return safeUser;
 }
 
 const createLeagueSchema = z.object({
-  sleeperId: z.string().min(1),
+  // Optional: manual / non-Sleeper leagues have no Sleeper id.
+  sleeperId: z.string().min(1).nullable().optional(),
   name: z.string().min(1),
   sport: z.string().optional(),
   season: z.string().min(1),
@@ -52,9 +73,10 @@ const createLeagueSchema = z.object({
   empireContributionPercent: z.number().min(10).max(90).optional(),
   empireSunsetYears: z.number().min(5).max(20).optional(),
   members: z.array(z.object({
-    sleeperId: z.string(),
+    sleeperId: z.string().nullable().optional(), // optional for manually-entered members
     displayName: z.string(),
     avatarUrl: z.string().nullable().optional(),
+    email: z.string().email().nullable().optional(), // lets manual members be invoiced
   })),
 });
 
@@ -161,11 +183,8 @@ async function creditWinnersWallets(
     const member = await storage.getMember(payout.memberId);
     if (!member?.userId) continue;
 
-    const currentBalance = await storage.getWalletBalance(member.userId);
-    const newBalance = currentBalance + payout.amount;
-    
-    await storage.updateWalletBalance(member.userId, newBalance);
-    
+    const newBalance = (await storage.adjustWalletBalance(member.userId, payout.amount, { allowNegative: true })) ?? 0;
+
     await storage.createWalletTransaction({
       userId: member.userId,
       type: "winnings",
@@ -256,7 +275,7 @@ export async function registerRoutes(
       const currency = parseResult.data.currency || "USD";
 
       const league = await storage.createLeague({
-        sleeperId,
+        sleeperId: sleeperId || null,
         name,
         sport: sport || "nfl",
         season,
@@ -281,9 +300,10 @@ export async function registerRoutes(
       for (const member of memberData) {
         await storage.createMember({
           leagueId: league.id,
-          sleeperId: member.sleeperId,
+          sleeperId: member.sleeperId || null,
           displayName: member.displayName,
           avatarUrl: member.avatarUrl || null,
+          email: member.email || null,
           paymentStatus: "unpaid",
         });
       }
@@ -306,6 +326,54 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Create league error:", error);
       res.status(500).json({ message: "Could not create league" });
+    }
+  });
+
+  // Bulk-add members to an existing league (manual / non-Sleeper entry, or paste from any platform).
+  // Accepts a list of { displayName, email? } — lets a commissioner seed or top up a roster without
+  // a Sleeper sync, which is the single biggest funnel leak for ESPN/Yahoo/cash leagues.
+  app.post("/api/leagues/:id/members", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const league = await storage.getLeague(req.params.id);
+      if (!league) return res.status(404).json({ message: "League not found" });
+      const coCommissioners = (league.coCommissionerIds as string[]) || [];
+      if (league.commissionerId !== userId && !coCommissioners.includes(userId)) {
+        return res.status(403).json({ message: "Only commissioners can add members" });
+      }
+
+      const schema = z.object({
+        members: z.array(z.object({
+          displayName: z.string().min(1).max(100),
+          email: z.string().email().nullable().optional(),
+        })).min(1).max(64),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Provide at least one member with a name." });
+      }
+
+      const existing = await storage.getMembersByLeague(league.id);
+      const existingNames = new Set(existing.map(m => m.displayName.trim().toLowerCase()));
+
+      const created = [];
+      for (const m of parsed.data.members) {
+        const name = m.displayName.trim();
+        if (!name || existingNames.has(name.toLowerCase())) continue; // skip blanks + duplicates
+        existingNames.add(name.toLowerCase());
+        created.push(await storage.createMember({
+          leagueId: league.id,
+          sleeperId: null,
+          displayName: name,
+          email: m.email || null,
+          paymentStatus: "unpaid",
+        }));
+      }
+
+      res.json({ added: created.length, skipped: parsed.data.members.length - created.length, members: created });
+    } catch (error: any) {
+      console.error("Add members error:", error);
+      res.status(500).json({ message: "Could not add members" });
     }
   });
 
@@ -391,13 +459,15 @@ export async function registerRoutes(
 
       let isSuperflex = false;
       let isTEP = false;
-      try {
-        const { fetchSleeperLeague, isSuperFlexLeague } = await import("./sleeper");
-        const sleeperLeague = await fetchSleeperLeague(league.sleeperId);
-        isSuperflex = isSuperFlexLeague((sleeperLeague as any).roster_positions);
-        const tepBonus = (sleeperLeague as any).scoring_settings?.bonus_rec_te ?? 0;
-        isTEP = tepBonus > 0;
-      } catch {}
+      if (league.sleeperId) {
+        try {
+          const { fetchSleeperLeague, isSuperFlexLeague } = await import("./sleeper");
+          const sleeperLeague = await fetchSleeperLeague(league.sleeperId);
+          isSuperflex = isSuperFlexLeague((sleeperLeague as any).roster_positions);
+          const tepBonus = (sleeperLeague as any).scoring_settings?.bonus_rec_te ?? 0;
+          isTEP = tepBonus > 0;
+        } catch {}
+      }
 
       res.json({
         ...league,
@@ -440,6 +510,15 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Already paid" });
       }
 
+      // Geo-gate: block paid dues from restricted states (self-declared state if logged in + IP
+      // region from CDN headers). See COMPLIANCE.md.
+      const duesPayerId = (req as any).session?.userId;
+      const duesPayerState = duesPayerId ? (await storage.getUser(duesPayerId))?.state : null;
+      const duesGeo = await evaluateGeoAsync({ product: "fantasy", userState: duesPayerState, req });
+      if (!duesGeo.allowed) {
+        return res.status(403).json({ message: duesGeo.message, code: "geo_restricted", state: duesGeo.state });
+      }
+
       const stripe = await getUncachableStripeClient();
       const protocol = req.headers['x-forwarded-proto'] || 'https';
       const host = req.headers.host;
@@ -460,8 +539,22 @@ export async function registerRoutes(
         ? `Dynasty League - ${yearsRequired} years upfront (${league.season}-${parseInt(league.season) + yearsRequired - 1}). Includes ${feeDisplay}`
         : `${league.season} ${league.sport?.toUpperCase()} League. Includes ${feeDisplay}`;
 
+      // Custody model (gated): when real money is enabled AND the commissioner has a connected
+      // Stripe account, route the dues as a DESTINATION CHARGE — the buy-in lands in the
+      // commissioner's account and LeaguePay's 3.99% is auto-captured as the application fee, so
+      // the platform never holds the pot (the cleanest money-transmitter posture). Otherwise the
+      // charge behaves as before (funds pool in the platform balance). See IMPROVEMENTS.md.
+      let connectDestination: string | null = null;
+      if (REAL_PAYOUTS_ENABLED && league.commissionerId) {
+        connectDestination = await storage.getUserStripeConnectId(league.commissionerId);
+      }
+
       const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
+        // Offer ACH/e-check alongside card. ACH has far lower fees (≈free vs ~3%), matching
+        // LeagueSafe's free pay-in; it settles asynchronously, handled via the
+        // async_payment_succeeded webhook (member is marked paid only once the debit clears).
+        // Requires us_bank_account to be enabled on the Stripe account; harmless if not.
+        payment_method_types: ['card', 'us_bank_account'],
         line_items: [{
           price_data: {
             currency: 'usd',
@@ -475,6 +568,14 @@ export async function registerRoutes(
         }],
         mode: 'payment',
         customer_email: email,
+        ...(connectDestination
+          ? {
+              payment_intent_data: {
+                application_fee_amount: platformFeeCents,
+                transfer_data: { destination: connectDestination },
+              },
+            }
+          : {}),
         success_url: `${baseUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}&league=${league.id}&years=${league.requiredYearsUpfront || 1}&season=${league.season}${league.draftDate ? `&draft=${encodeURIComponent(league.draftDate.toISOString())}` : ""}`,
         cancel_url: `${baseUrl}/pay/${league.id}`,
         metadata: {
@@ -503,6 +604,11 @@ export async function registerRoutes(
 
   app.post("/api/leagues/:id/pay-with-wallet", isAuthenticated, async (req: any, res) => {
     try {
+      // Under the Stripe-held-funds model we don't custody a balance to pay buy-ins from — members
+      // pay dues directly via card/bank (destination charge). Disabled when real money is on.
+      if (REAL_PAYOUTS_ENABLED) {
+        return res.status(400).json({ message: "Pay your buy-in directly with a card or bank account.", code: "wallet_pay_disabled" });
+      }
       const userId = req.user.claims.sub;
       const { memberId } = req.body;
 
@@ -534,13 +640,16 @@ export async function registerRoutes(
 
       const walletBalance = await storage.getWalletBalance(userId);
       if (walletBalance < totalBuyInCents) {
-        return res.status(400).json({ 
-          message: `Insufficient wallet balance. You have ${formatCurrency(walletBalance, league.currency || "USD")} but need ${formatCurrency(totalBuyInCents, league.currency || "USD")}` 
+        return res.status(400).json({
+          message: `Insufficient wallet balance. You have ${formatCurrency(walletBalance, league.currency || "USD")} but need ${formatCurrency(totalBuyInCents, league.currency || "USD")}`
         });
       }
 
-      const newBalance = walletBalance - totalBuyInCents;
-      await storage.updateWalletBalance(userId, newBalance);
+      // Atomic debit with non-negative guard (prevents double-spend across concurrent requests).
+      const newBalance = await storage.adjustWalletBalance(userId, -totalBuyInCents);
+      if (newBalance === null) {
+        return res.status(400).json({ message: "Insufficient wallet balance" });
+      }
 
       await storage.createWalletTransaction({
         userId,
@@ -681,7 +790,10 @@ export async function registerRoutes(
           : "http://localhost:5000";
 
       const session = await stripeClient.checkout.sessions.create({
-        payment_method_types: ["card"],
+        // ACH/e-check is USD-only, so offer it only for USD leagues (settles async via webhook).
+        payment_method_types: (league.currency || "USD").toLowerCase() === "usd"
+          ? ["card", "us_bank_account"]
+          : ["card"],
         line_items: [
           {
             price_data: {
@@ -2172,6 +2284,7 @@ export async function registerRoutes(
         return res.status(400).json({ message: "No eligible season found" });
       }
 
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       // Get playoff winners (may not be complete yet)
       const winners = await getPlayoffWinnersFromSleeper(league.sleeperId);
       const members = await storage.getMembersByLeague(league.id);
@@ -2218,6 +2331,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "League not found" });
       }
 
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       const winners = await getPlayoffWinnersFromSleeper(league.sleeperId);
       const members = await storage.getMembersByLeague(league.id);
       
@@ -2999,6 +3113,7 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Invalid week" });
       }
 
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       const [matchups, rosters, sleeperUsers] = await Promise.all([
         fetchSleeperMatchups(league.sleeperId, week),
         fetchSleeperRosters(league.sleeperId),
@@ -3057,869 +3172,10 @@ export async function registerRoutes(
     }
   });
 
-  // Weekly Side Bet Challenges
-  app.get("/api/leagues/:id/challenges", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const isMember = leagueMembers.some(m => m.userId === userId);
-
-      if (!isMember) {
-        return res.status(403).json({ message: "Access denied" });
-      }
-
-      const week = req.query.week ? parseInt(req.query.week) : undefined;
-      const seasonYear = req.query.seasonYear || league.season;
-
-      let challenges;
-      if (week) {
-        challenges = await db.select().from(weeklyChallenges)
-          .where(and(
-            eq(weeklyChallenges.leagueId, league.id),
-            eq(weeklyChallenges.week, week),
-            eq(weeklyChallenges.seasonYear, seasonYear)
-          ));
-      } else {
-        challenges = await db.select().from(weeklyChallenges)
-          .where(and(
-            eq(weeklyChallenges.leagueId, league.id),
-            eq(weeklyChallenges.seasonYear, seasonYear)
-          ));
-      }
-
-      const enrichedChallenges = await Promise.all(challenges.map(async (c) => {
-        const challenger = leagueMembers.find(m => m.id === c.challengerId);
-        const opponent = leagueMembers.find(m => m.id === c.opponentId);
-        const winner = c.winnerId ? leagueMembers.find(m => m.id === c.winnerId) : null;
-        const handicapFavor = c.handicapFavorId ? leagueMembers.find(m => m.id === c.handicapFavorId) : null;
-        
-        return {
-          ...c,
-          challengerName: challenger?.displayName || "Unknown",
-          challengerAvatar: challenger?.avatarUrl,
-          opponentName: opponent?.displayName || "Unknown",
-          opponentAvatar: opponent?.avatarUrl,
-          winnerName: winner?.displayName,
-          handicapFavorName: handicapFavor?.displayName,
-        };
-      }));
-
-      res.json(enrichedChallenges);
-    } catch (error: any) {
-      console.error("Get challenges error:", error);
-      res.status(500).json({ message: "Could not fetch challenges" });
-    }
-  });
-
-  app.post("/api/leagues/:id/challenges", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const challenger = leagueMembers.find(m => m.userId === userId);
-
-      if (!challenger) {
-        return res.status(403).json({ message: "You must be a league member to issue challenges" });
-      }
-
-      if (challenger.paymentStatus !== "paid") {
-        return res.status(403).json({ message: "Only paid members can issue challenges" });
-      }
-
-      const parseResult = createChallengeSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ 
-          message: "Invalid request data",
-          errors: parseResult.error.issues 
-        });
-      }
-
-      const { 
-        week, seasonYear, opponentId, amountCents, betType, 
-        handicapPoints, handicapFavorId, overUnderLine, overUnderPick, marginRequired, message 
-      } = parseResult.data;
-
-      const opponent = leagueMembers.find(m => m.id === opponentId);
-      if (!opponent) {
-        return res.status(404).json({ message: "Opponent not found in this league" });
-      }
-
-      if (opponent.paymentStatus !== "paid") {
-        return res.status(400).json({ message: "Cannot challenge unpaid members" });
-      }
-
-      if (opponent.id === challenger.id) {
-        return res.status(400).json({ message: "Cannot challenge yourself" });
-      }
-
-      const existingChallenge = await db.select().from(weeklyChallenges)
-        .where(and(
-          eq(weeklyChallenges.leagueId, league.id),
-          eq(weeklyChallenges.week, week),
-          eq(weeklyChallenges.seasonYear, seasonYear),
-          eq(weeklyChallenges.challengerId, challenger.id),
-          eq(weeklyChallenges.opponentId, opponentId)
-        ));
-
-      if (existingChallenge.length > 0 && !["declined", "denied", "expired", "cancelled", "refunded"].includes(existingChallenge[0].status)) {
-        return res.status(400).json({ message: "You already have an active challenge with this opponent for this week" });
-      }
-
-      const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-
-      const [challenge] = await db.insert(weeklyChallenges).values({
-        leagueId: league.id,
-        week,
-        seasonYear,
-        challengerId: challenger.id,
-        opponentId,
-        amountCents,
-        betType: betType || "straight_up",
-        handicapPoints: handicapPoints || 0,
-        handicapFavorId: handicapFavorId || null,
-        overUnderLine: overUnderLine || null,
-        overUnderPick: overUnderPick || null,
-        marginRequired: marginRequired || null,
-        message: message || null,
-        status: "pending",
-        expiresAt,
-      }).returning();
-
-      if (opponent.userId) {
-        await storage.createNotification({
-          userId: opponent.userId,
-          type: 'challenge_received',
-          title: 'New Challenge!',
-          message: `${challenger.displayName} challenged you to a $${(amountCents / 100).toFixed(2)} ${betType || 'straight up'} bet for Week ${week}!`,
-          leagueId: league.id,
-          leagueName: league.name,
-          amount: amountCents,
-          actionUrl: `/leagues/${league.id}`,
-          actionText: 'View Challenge',
-          category: 'bets',
-        });
-      }
-
-      res.status(201).json({
-        ...challenge,
-        challengerName: challenger.displayName,
-        opponentName: opponent.displayName,
-      });
-    } catch (error: any) {
-      console.error("Create challenge error:", error);
-      res.status(500).json({ message: "Could not create challenge" });
-    }
-  });
-
-  app.post("/api/leagues/:id/challenges/:challengeId/respond", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const { challengeId } = req.params;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const [challenge] = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.id, challengeId));
-
-      if (!challenge) {
-        return res.status(404).json({ message: "Challenge not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const responder = leagueMembers.find(m => m.userId === userId);
-
-      if (!responder || responder.id !== challenge.opponentId) {
-        return res.status(403).json({ message: "Only the challenged opponent can respond" });
-      }
-
-      if (challenge.status !== "pending" && challenge.status !== "countered") {
-        return res.status(400).json({ message: "This challenge has already been responded to" });
-      }
-
-      const parseResult = respondChallengeSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ 
-          message: "Invalid request data",
-          errors: parseResult.error.issues 
-        });
-      }
-
-      const { action, responseMessage, counterAmountCents, counterHandicapPoints, counterHandicapFavorId } = parseResult.data;
-
-      let newStatus: string;
-      const updateData: any = {
-        respondedAt: new Date(),
-        responseMessage: responseMessage || null,
-      };
-
-      if (action === "accept") {
-        newStatus = "accepted";
-      } else if (action === "deny") {
-        newStatus = "denied";
-      } else if (action === "counter") {
-        if (!counterAmountCents) {
-          return res.status(400).json({ message: "Counter amount is required when countering" });
-        }
-        newStatus = "countered";
-        updateData.counterAmountCents = counterAmountCents;
-        updateData.counterHandicapPoints = counterHandicapPoints || 0;
-        updateData.counterHandicapFavorId = counterHandicapFavorId || null;
-        updateData.counterBetType = parseResult.data.counterBetType || null;
-        updateData.counterOverUnderLine = parseResult.data.counterOverUnderLine || null;
-        updateData.counterOverUnderPick = parseResult.data.counterOverUnderPick || null;
-        updateData.counterMarginRequired = parseResult.data.counterMarginRequired || null;
-      } else {
-        return res.status(400).json({ message: "Invalid action" });
-      }
-
-      updateData.status = newStatus;
-
-      const [updated] = await db.update(weeklyChallenges)
-        .set(updateData)
-        .where(eq(weeklyChallenges.id, challengeId))
-        .returning();
-
-      res.json(updated);
-    } catch (error: any) {
-      console.error("Respond to challenge error:", error);
-      res.status(500).json({ message: "Could not respond to challenge" });
-    }
-  });
-
-  app.post("/api/leagues/:id/challenges/:challengeId/accept-counter", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const { challengeId } = req.params;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const [challenge] = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.id, challengeId));
-
-      if (!challenge) {
-        return res.status(404).json({ message: "Challenge not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const challenger = leagueMembers.find(m => m.userId === userId);
-
-      if (!challenger || challenger.id !== challenge.challengerId) {
-        return res.status(403).json({ message: "Only the original challenger can accept a counter" });
-      }
-
-      if (challenge.status !== "countered") {
-        return res.status(400).json({ message: "This challenge is not in countered status" });
-      }
-
-      const [updated] = await db.update(weeklyChallenges)
-        .set({
-          status: "accepted",
-          amountCents: challenge.counterAmountCents || challenge.amountCents,
-          handicapPoints: challenge.counterHandicapPoints || challenge.handicapPoints,
-          handicapFavorId: challenge.counterHandicapFavorId || challenge.handicapFavorId,
-        })
-        .where(eq(weeklyChallenges.id, challengeId))
-        .returning();
-
-      res.json(updated);
-    } catch (error: any) {
-      console.error("Accept counter error:", error);
-      res.status(500).json({ message: "Could not accept counter" });
-    }
-  });
-
-  app.post("/api/leagues/:id/challenges/:challengeId/select-player", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const { challengeId } = req.params;
-      const league = await storage.getLeague(req.params.id);
-
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const { playerName } = req.body;
-      if (!playerName || typeof playerName !== "string" || playerName.trim().length === 0) {
-        return res.status(400).json({ message: "Player name is required" });
-      }
-
-      const [challenge] = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.id, challengeId));
-
-      if (!challenge) {
-        return res.status(404).json({ message: "Challenge not found" });
-      }
-
-      if (challenge.betType !== "highest_player") {
-        return res.status(400).json({ message: "Player selection is only for Highest Player bets" });
-      }
-
-      if (!["accepted", "funded"].includes(challenge.status)) {
-        return res.status(400).json({ message: "Challenge must be accepted before selecting players" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const member = leagueMembers.find(m => m.userId === userId);
-
-      if (!member) {
-        return res.status(403).json({ message: "You are not a member of this league" });
-      }
-
-      const updateData: any = {};
-
-      if (member.id === challenge.challengerId) {
-        if (challenge.challengerPlayerName) {
-          return res.status(400).json({ message: "You have already selected a player" });
-        }
-        updateData.challengerPlayerName = playerName.trim();
-      } else if (member.id === challenge.opponentId) {
-        if (challenge.opponentPlayerName) {
-          return res.status(400).json({ message: "You have already selected a player" });
-        }
-        updateData.opponentPlayerName = playerName.trim();
-      } else {
-        return res.status(403).json({ message: "You are not part of this challenge" });
-      }
-
-      const [updated] = await db.update(weeklyChallenges)
-        .set(updateData)
-        .where(eq(weeklyChallenges.id, challengeId))
-        .returning();
-
-      const isChallenger = member.id === challenge.challengerId;
-      const otherMemberId = isChallenger ? challenge.opponentId : challenge.challengerId;
-      const otherMember = leagueMembers.find(m => m.id === otherMemberId);
-      if (otherMember?.userId) {
-        await storage.createNotification({
-          userId: otherMember.userId,
-          type: "challenge_received",
-          title: "Player Selected",
-          message: `${member.displayName} has selected their player for your Highest Player bet.`,
-          leagueId: league.id,
-          leagueName: league.name,
-          actionUrl: `/leagues/${league.id}`,
-          actionText: "View Challenge",
-          category: "bets",
-        });
-      }
-
-      res.json(updated);
-    } catch (error: any) {
-      console.error("Select player error:", error);
-      res.status(500).json({ message: "Could not select player" });
-    }
-  });
-
-  app.post("/api/leagues/:id/challenges/:challengeId/settle", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const { challengeId } = req.params;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const isCommissioner = league.commissionerId === userId || 
-        (Array.isArray(league.coCommissionerIds) && league.coCommissionerIds.includes(userId));
-
-      if (!isCommissioner) {
-        return res.status(403).json({ message: "Only commissioners can settle challenges" });
-      }
-
-      const [challenge] = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.id, challengeId));
-
-      if (!challenge) {
-        return res.status(404).json({ message: "Challenge not found" });
-      }
-
-      if (challenge.status !== "accepted") {
-        return res.status(400).json({ message: "Can only settle accepted challenges" });
-      }
-
-      const leagueMembers = await db.select().from(members)
-        .where(eq(members.leagueId, req.params.id));
-
-      const parseResult = settleChallengeSchema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ 
-          message: "Invalid request data",
-          errors: parseResult.error.issues 
-        });
-      }
-
-      const { winnerId, challengerScore, opponentScore } = parseResult.data;
-
-      if (winnerId !== challenge.challengerId && winnerId !== challenge.opponentId) {
-        return res.status(400).json({ message: "Winner must be either the challenger or opponent" });
-      }
-
-      const betAmount = challenge.counterAmountCents || challenge.amountCents;
-      const betType = challenge.counterBetType || challenge.betType || "straight_up";
-      
-      let adjustedChallengerScore = challengerScore;
-      let adjustedOpponentScore = opponentScore;
-      let calculatedWinnerId = winnerId;
-      
-      if (betType === "point_spread") {
-        const handicapPoints = challenge.counterHandicapPoints || challenge.handicapPoints || 0;
-        const handicapFavorId = challenge.counterHandicapFavorId || challenge.handicapFavorId;
-        
-        if (handicapFavorId === challenge.challengerId) {
-          adjustedOpponentScore = opponentScore - handicapPoints;
-        } else if (handicapFavorId === challenge.opponentId) {
-          adjustedChallengerScore = challengerScore - handicapPoints;
-        }
-        
-        if (adjustedChallengerScore > adjustedOpponentScore) {
-          calculatedWinnerId = challenge.challengerId;
-        } else if (adjustedOpponentScore > adjustedChallengerScore) {
-          calculatedWinnerId = challenge.opponentId;
-        }
-      } else if (betType === "over_under") {
-        const line = (challenge.counterOverUnderLine || challenge.overUnderLine || 2800) / 10;
-        const pick = challenge.counterOverUnderPick || challenge.overUnderPick || "over";
-        const combinedScore = challengerScore + opponentScore;
-        
-        const isOver = combinedScore > line;
-        if ((pick === "over" && isOver) || (pick === "under" && !isOver)) {
-          calculatedWinnerId = challenge.challengerId;
-        } else {
-          calculatedWinnerId = challenge.opponentId;
-        }
-      } else if (betType === "margin") {
-        const marginRequired = (challenge.counterMarginRequired || challenge.marginRequired || 100) / 10;
-        const margin = challengerScore - opponentScore;
-        
-        if (margin >= marginRequired) {
-          calculatedWinnerId = challenge.challengerId;
-        } else {
-          calculatedWinnerId = challenge.opponentId;
-        }
-      }
-
-      const winnerMember = leagueMembers.find(m => m.id === calculatedWinnerId);
-      let winnerTier = "bronze" as const;
-      if (winnerMember) {
-        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-        const volumeRecords = await db.select().from(userBettingVolume)
-          .where(and(
-            eq(userBettingVolume.userId, winnerMember.userId),
-            sql`${userBettingVolume.date} >= ${thirtyDaysAgo}`
-          ));
-        const rolling30DayVolume = volumeRecords.reduce((sum, r) => sum + r.volumeWageredCents, 0);
-        winnerTier = getTierFromVolume(rolling30DayVolume);
-      }
-      
-      const feeRate = getFeeRateFromTier(winnerTier);
-      const totalPot = betAmount * 2;
-      const feeAmount = Math.round(betAmount * feeRate);
-      const payoutAmount = totalPot - feeAmount;
-
-      const [updated] = await db.update(weeklyChallenges)
-        .set({
-          status: "settled",
-          winnerId: calculatedWinnerId,
-          challengerScore,
-          opponentScore,
-          adjustedChallengerScore,
-          adjustedOpponentScore,
-          payoutAmountCents: payoutAmount,
-          feeAmountCents: feeAmount,
-          feeRate: Math.round(feeRate * 10000),
-          settledAt: new Date(),
-        })
-        .where(eq(weeklyChallenges.id, challengeId))
-        .returning();
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      
-      for (const memberId of [challenge.challengerId, challenge.opponentId]) {
-        const member = leagueMembers.find(m => m.id === memberId);
-        if (member) {
-          const [existing] = await db.select().from(userBettingVolume)
-            .where(and(
-              eq(userBettingVolume.userId, member.userId),
-              eq(userBettingVolume.date, today)
-            ));
-          
-          if (existing) {
-            await db.update(userBettingVolume)
-              .set({ volumeWageredCents: existing.volumeWageredCents + betAmount })
-              .where(eq(userBettingVolume.id, existing.id));
-          } else {
-            await db.insert(userBettingVolume).values({
-              userId: member.userId,
-              date: today,
-              volumeWageredCents: betAmount,
-            });
-          }
-        }
-      }
-
-      res.json({
-        ...updated,
-        winnerTier,
-        feeRate: feeRate * 100,
-        payoutAmount,
-      });
-    } catch (error: any) {
-      console.error("Settle challenge error:", error);
-      res.status(500).json({ message: "Could not settle challenge" });
-    }
-  });
-
-  // User Betting Tier & Preferences
-  app.get("/api/users/me/betting-tier", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-      
-      const volumeRecords = await db.select().from(userBettingVolume)
-        .where(and(
-          eq(userBettingVolume.userId, userId),
-          sql`${userBettingVolume.date} >= ${thirtyDaysAgo}`
-        ));
-      
-      const rolling30DayVolumeCents = volumeRecords.reduce((sum, r) => sum + r.volumeWageredCents, 0);
-      const currentTier = getTierFromVolume(rolling30DayVolumeCents);
-      const feeRate = getFeeRateFromTier(currentTier);
-      
-      const tiers = ["bronze", "silver", "gold", "platinum", "diamond"] as const;
-      const currentTierIndex = tiers.indexOf(currentTier);
-      const nextTier = currentTierIndex < tiers.length - 1 ? tiers[currentTierIndex + 1] : null;
-      const volumeToNextTier = nextTier ? BETTING_TIER_THRESHOLDS[nextTier] - rolling30DayVolumeCents : null;
-      
-      res.json({
-        currentTier,
-        feeRate,
-        rolling30DayVolumeCents,
-        nextTier,
-        volumeToNextTier,
-      });
-    } catch (error: any) {
-      console.error("Get betting tier error:", error);
-      res.status(500).json({ message: "Could not get betting tier" });
-    }
-  });
-
-  app.get("/api/users/me/betting-preferences", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      
-      const [prefs] = await db.select().from(userBettingPreferences)
-        .where(eq(userBettingPreferences.userId, userId));
-      
-      if (!prefs) {
-        return res.json({
-          enabled: true,
-          matchupOnly: true,
-          autoDeclineOverCents: null,
-          pushNotifications: true,
-          emailNotifications: true,
-          weeklyRecap: true,
-        });
-      }
-      
-      res.json(prefs);
-    } catch (error: any) {
-      console.error("Get betting preferences error:", error);
-      res.status(500).json({ message: "Could not get betting preferences" });
-    }
-  });
-
-  app.put("/api/users/me/betting-preferences", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      
-      const schema = z.object({
-        enabled: z.boolean().optional(),
-        matchupOnly: z.boolean().optional(),
-        autoDeclineOverCents: z.number().nullable().optional(),
-        pushNotifications: z.boolean().optional(),
-        emailNotifications: z.boolean().optional(),
-        weeklyRecap: z.boolean().optional(),
-      });
-      
-      const parseResult = schema.safeParse(req.body);
-      if (!parseResult.success) {
-        return res.status(400).json({ message: "Invalid request data", errors: parseResult.error.issues });
-      }
-      
-      const [existing] = await db.select().from(userBettingPreferences)
-        .where(eq(userBettingPreferences.userId, userId));
-      
-      if (existing) {
-        const [updated] = await db.update(userBettingPreferences)
-          .set({ ...parseResult.data, updatedAt: new Date() })
-          .where(eq(userBettingPreferences.userId, userId))
-          .returning();
-        return res.json(updated);
-      }
-      
-      const [created] = await db.insert(userBettingPreferences).values({
-        userId,
-        ...parseResult.data,
-      }).returning();
-      
-      res.json(created);
-    } catch (error: any) {
-      console.error("Update betting preferences error:", error);
-      res.status(500).json({ message: "Could not update betting preferences" });
-    }
-  });
-
-  // Side bet leaderboard
-  app.get("/api/leagues/:id/sidebets/leaderboard", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const isMember = leagueMembers.some(m => m.userId === userId);
-
-      if (!isMember) {
-        return res.status(403).json({ message: "Access denied" });
-      }
-
-      const seasonYear = req.query.seasonYear || league.season;
-      
-      const challenges = await db.select().from(weeklyChallenges)
-        .where(and(
-          eq(weeklyChallenges.leagueId, league.id),
-          eq(weeklyChallenges.seasonYear, seasonYear),
-          eq(weeklyChallenges.status, "settled")
-        ));
-      
-      const stats: Record<string, { wins: number; losses: number; profitCents: number; wageredCents: number }> = {};
-      
-      for (const c of challenges) {
-        if (!stats[c.challengerId]) {
-          stats[c.challengerId] = { wins: 0, losses: 0, profitCents: 0, wageredCents: 0 };
-        }
-        if (!stats[c.opponentId]) {
-          stats[c.opponentId] = { wins: 0, losses: 0, profitCents: 0, wageredCents: 0 };
-        }
-        
-        const finalAmount = c.counterAmountCents || c.amountCents;
-        stats[c.challengerId].wageredCents += finalAmount;
-        stats[c.opponentId].wageredCents += finalAmount;
-        
-        if (c.winnerId === c.challengerId) {
-          stats[c.challengerId].wins += 1;
-          stats[c.challengerId].profitCents += finalAmount * 0.95;
-          stats[c.opponentId].losses += 1;
-          stats[c.opponentId].profitCents -= finalAmount;
-        } else if (c.winnerId === c.opponentId) {
-          stats[c.opponentId].wins += 1;
-          stats[c.opponentId].profitCents += finalAmount * 0.95;
-          stats[c.challengerId].losses += 1;
-          stats[c.challengerId].profitCents -= finalAmount;
-        }
-      }
-      
-      const rankings = Object.entries(stats)
-        .map(([memberId, s]) => {
-          const member = leagueMembers.find(m => m.id === memberId);
-          return {
-            memberId,
-            displayName: member?.displayName || "Unknown",
-            avatarUrl: member?.avatarUrl || null,
-            record: `${s.wins}-${s.losses}`,
-            wins: s.wins,
-            losses: s.losses,
-            winRate: s.wins + s.losses > 0 ? Math.round((s.wins / (s.wins + s.losses)) * 100) : 0,
-            profitCents: Math.round(s.profitCents),
-            totalWageredCents: s.wageredCents,
-          };
-        })
-        .sort((a, b) => b.profitCents - a.profitCents);
-      
-      const totalVolume = Object.values(stats).reduce((sum, s) => sum + s.wageredCents, 0) / 2;
-      const totalFees = Math.round(totalVolume * 0.05);
-      
-      res.json({
-        rankings,
-        leagueTotals: {
-          totalPotCents: totalVolume,
-          feesCollectedCents: totalFees,
-          totalBets: challenges.length,
-        },
-        seasonYear,
-      });
-    } catch (error: any) {
-      console.error("Get leaderboard error:", error);
-      res.status(500).json({ message: "Could not get leaderboard" });
-    }
-  });
-
-  // My bets dashboard
-  app.get("/api/leagues/:id/sidebets/my-bets", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const currentMember = leagueMembers.find(m => m.userId === userId);
-
-      if (!currentMember) {
-        return res.status(403).json({ message: "Access denied" });
-      }
-
-      const seasonYear = league.season;
-      
-      const allChallenges = await db.select().from(weeklyChallenges)
-        .where(and(
-          eq(weeklyChallenges.leagueId, league.id),
-          eq(weeklyChallenges.seasonYear, seasonYear),
-          or(
-            eq(weeklyChallenges.challengerId, currentMember.id),
-            eq(weeklyChallenges.opponentId, currentMember.id)
-          )
-        ))
-        .orderBy(desc(weeklyChallenges.createdAt));
-      
-      const activeBets = allChallenges.filter(c => c.status === "accepted");
-      const pendingChallenges = allChallenges.filter(c => c.status === "pending");
-      const settledBets = allChallenges.filter(c => c.status === "settled");
-      
-      let wins = 0;
-      let losses = 0;
-      let totalWagered = 0;
-      let profit = 0;
-      
-      for (const c of settledBets) {
-        const amount = c.counterAmountCents || c.amountCents;
-        totalWagered += amount;
-        
-        if (c.winnerId === currentMember.id) {
-          wins++;
-          profit += (c.payoutAmountCents || amount * 2) - amount;
-        } else if (c.winnerId) {
-          losses++;
-          profit -= amount;
-        }
-      }
-      
-      const enrichChallenges = (challenges: typeof allChallenges) => 
-        challenges.map(c => {
-          const challenger = leagueMembers.find(m => m.id === c.challengerId);
-          const opponent = leagueMembers.find(m => m.id === c.opponentId);
-          return {
-            ...c,
-            challengerName: challenger?.displayName || "Unknown",
-            challengerAvatarUrl: challenger?.avatarUrl || null,
-            opponentName: opponent?.displayName || "Unknown",
-            opponentAvatarUrl: opponent?.avatarUrl || null,
-          };
-        });
-      
-      res.json({
-        activeBets: enrichChallenges(activeBets),
-        pendingChallenges: enrichChallenges(pendingChallenges),
-        seasonStats: {
-          wins,
-          losses,
-          totalWagered,
-          profit,
-        },
-      });
-    } catch (error: any) {
-      console.error("Get my bets error:", error);
-      res.status(500).json({ message: "Could not get my bets" });
-    }
-  });
-
-  // Side bet summary for commissioners (view-only)
-  app.get("/api/leagues/:id/sidebets/summary", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const league = await storage.getLeague(req.params.id);
-      
-      if (!league) {
-        return res.status(404).json({ message: "League not found" });
-      }
-
-      const leagueMembers = await storage.getMembersByLeague(league.id);
-      const isMember = leagueMembers.some(m => m.userId === userId);
-
-      if (!isMember) {
-        return res.status(403).json({ message: "Access denied" });
-      }
-
-      const seasonYear = req.query.seasonYear || league.season;
-      const week = req.query.week ? parseInt(req.query.week) : undefined;
-      
-      let thisWeekChallenges: any[] = [];
-      if (week) {
-        thisWeekChallenges = await db.select().from(weeklyChallenges)
-          .where(and(
-            eq(weeklyChallenges.leagueId, league.id),
-            eq(weeklyChallenges.seasonYear, seasonYear),
-            eq(weeklyChallenges.week, week)
-          ));
-      }
-      
-      const seasonChallenges = await db.select().from(weeklyChallenges)
-        .where(and(
-          eq(weeklyChallenges.leagueId, league.id),
-          eq(weeklyChallenges.seasonYear, seasonYear)
-        ));
-      
-      const activeBets = thisWeekChallenges.filter(c => 
-        ["pending", "accepted", "funded", "locked"].includes(c.status)
-      );
-      const thisWeekWagered = activeBets.reduce((sum, c) => sum + (c.counterAmountCents || c.amountCents), 0);
-      
-      const settledBets = seasonChallenges.filter(c => c.status === "settled");
-      const seasonVolume = settledBets.reduce((sum, c) => sum + (c.counterAmountCents || c.amountCents), 0);
-      
-      res.json({
-        thisWeek: {
-          activeBets: activeBets.length,
-          totalWageredCents: thisWeekWagered,
-        },
-        season: {
-          totalBets: settledBets.length,
-          totalVolumeCents: seasonVolume,
-          feesGeneratedCents: Math.round(seasonVolume * 0.05),
-        },
-        seasonYear,
-        week,
-      });
-    } catch (error: any) {
-      console.error("Get summary error:", error);
-      res.status(500).json({ message: "Could not get summary" });
-    }
-  });
+  // NOTE: the peer-to-peer side-bet / wagering subsystem (challenges, betting tiers/preferences,
+  // sidebet leaderboards) was removed — running P2P sports wagers for a fee is an unlicensed-
+  // sportsbook function (criminal exposure under 18 U.S.C. §1955 + state bookmaking law), a
+  // category change from UIGEA-exempt fantasy. See IMPROVEMENTS.md.
 
   app.get("/api/leagues/:id/public", async (req, res) => {
     try {
@@ -4111,8 +3367,21 @@ export async function registerRoutes(
   app.get("/api/wallet", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
+      // Custody model: the wallet REFLECTS what Stripe is holding, it is not a LeaguePay-held balance.
+      // When real money is on and the user has a connected account, read the live Stripe Connect
+      // balance (available + pending). Otherwise fall back to the local mirror (dev / pre-Connect).
+      const connectId = await storage.getUserStripeConnectId(userId);
+      const stripeBal = await getConnectBalance(connectId);
+      if (stripeBal) {
+        return res.json({
+          balance: stripeBal.availableCents,
+          available: stripeBal.availableCents,
+          pending: stripeBal.pendingCents,
+          source: "stripe",
+        });
+      }
       const balance = await storage.getWalletBalance(userId);
-      res.json({ balance });
+      res.json({ balance, available: balance, pending: 0, source: "local" });
     } catch (error: any) {
       console.error("Get wallet balance error:", error);
       res.status(500).json({ message: "Could not fetch wallet balance" });
@@ -4213,6 +3482,65 @@ export async function registerRoutes(
     }
   });
 
+  // Tax summary for a calendar year. Reports gross payouts (what a 1099-K covers) + threshold status.
+  // We do NOT collect SSN/TIN here — that's gathered by Stripe Connect onboarding (which also handles
+  // backup-withholding when a TIN is missing). This endpoint gives the user visibility + a nudge.
+  app.get("/api/wallet/tax-summary", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const year = parseInt(String(req.query.year || new Date().getFullYear()), 10);
+      const all = await storage.getWithdrawalsByUser(userId);
+      const inYear = all.filter((w) => {
+        const d = new Date((w as any).completedAt || w.createdAt || 0);
+        return d.getFullYear() === year && (w.status === "completed" || w.status === "processing");
+      });
+      const grossCents = inYear.reduce((s, w) => s + (w.amount || 0), 0);
+      const txnCount = inYear.length;
+
+      // Federal 1099-K threshold reverted to >$20,000 AND >200 transactions for 2025+ (OBBBA 2025).
+      // Several states keep a lower ($600) threshold regardless of count — flag that separately.
+      const FEDERAL_DOLLARS = 20000, FEDERAL_TXNS = 200, STATE_DOLLARS = 600;
+      const grossDollars = grossCents / 100;
+      const w9OnFile = !!(await storage.getUserStripeConnectId(userId)); // Stripe Connect collects the TIN/W-9
+
+      res.json({
+        year,
+        grossCents,
+        txnCount,
+        federalThresholdMet: grossDollars > FEDERAL_DOLLARS && txnCount > FEDERAL_TXNS,
+        stateThresholdMet: grossDollars >= STATE_DOLLARS,
+        thresholds: { federalDollars: FEDERAL_DOLLARS, federalTxns: FEDERAL_TXNS, stateDollars: STATE_DOLLARS },
+        w9OnFile,
+        note: w9OnFile
+          ? "Your tax info is on file via Stripe. Any 1099-K is issued through Stripe based on your payout volume."
+          : "Add a payout method (Stripe) to provide your tax info — without it, the IRS requires 24% backup withholding on payouts.",
+      });
+    } catch (error: any) {
+      console.error("Tax summary error:", error);
+      res.status(500).json({ message: "Could not fetch tax summary" });
+    }
+  });
+
+  // Geo eligibility — lets the client show a "not available in your state" banner before payment.
+  app.get("/api/geo/eligibility", async (req: any, res) => {
+    try {
+      const product = req.query.product === "squares" ? "squares" : "fantasy";
+      const userId = req.session?.userId;
+      const userState = userId ? (await storage.getUser(userId))?.state : null;
+      const geo = await evaluateGeoAsync({ product, userState, req });
+      res.json({
+        allowed: geo.allowed,
+        state: geo.state,
+        product,
+        blockedBy: geo.blockedBy,
+        message: geo.message || null,
+        restrictedStates: restrictedStatesFor(product),
+      });
+    } catch (error: any) {
+      res.status(500).json({ message: "Could not check eligibility" });
+    }
+  });
+
   // Check instant payout eligibility
   app.get("/api/wallet/payout-eligibility", isAuthenticated, async (req: any, res) => {
     try {
@@ -4243,7 +3571,7 @@ export async function registerRoutes(
   });
 
   // Enhanced withdrawal endpoint with instant payout support
-  app.post("/api/wallet/withdraw", isAuthenticated, async (req: any, res) => {
+  app.post("/api/wallet/withdraw", moneyMovementLimiter, isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
       const schema = z.object({
@@ -4251,9 +3579,39 @@ export async function registerRoutes(
         payoutType: z.enum(["standard", "instant"]).default("standard"),
         payoutReason: z.enum(["season_winner", "weekly_prize", "side_bet", "refund", "other", "wallet_withdrawal"]).default("wallet_withdrawal"),
         leagueId: z.string().optional(),
+        totpCode: z.string().optional(),
       });
-      
-      const { amount, payoutType, payoutReason, leagueId } = schema.parse(req.body);
+
+      const { amount, payoutType, payoutReason, leagueId, totpCode } = schema.parse(req.body);
+
+      // Require a verified email before any money leaves the wallet (anti-takeover / deliverability).
+      const withdrawingUser = await storage.getUser(userId);
+      if (withdrawingUser && !withdrawingUser.emailVerified) {
+        return res.status(403).json({ message: "Please verify your email before withdrawing. Check your inbox or resend the verification link from your profile.", code: "email_unverified" });
+      }
+
+      // Step-up auth: if the user enabled 2FA, require a fresh authenticator (or recovery) code on
+      // every withdrawal — so a stolen session alone can't drain the wallet.
+      if (withdrawingUser?.totpEnabled && withdrawingUser.totpSecret) {
+        const codeStr = String(totpCode || "");
+        const okTotp = verifyTotp(withdrawingUser.totpSecret, codeStr, Math.floor(Date.now() / 1000));
+        const recovery = withdrawingUser.totpRecoveryCodes || [];
+        const usedRecoveryHash = recovery.find((h) => h === hashRecoveryCode(codeStr));
+        if (!okTotp && !usedRecoveryHash) {
+          return res.status(403).json({ message: "Enter your authenticator code to confirm this withdrawal.", code: "totp_required" });
+        }
+        // A recovery code is single-use — burn it.
+        if (usedRecoveryHash) {
+          await authStorage.consumeRecoveryCode(userId, recovery.filter((h) => h !== usedRecoveryHash));
+        }
+      }
+
+      // Member protection: freeze withdrawals while this user has an open chargeback — they must
+      // not be able to pull contested funds before the dispute resolves.
+      const openDisputes = await storage.getOpenDisputeCountByUser(userId);
+      if (openDisputes > 0) {
+        return res.status(403).json({ message: "Withdrawals are paused while a payment dispute on your account is being resolved. Please contact support." });
+      }
 
       const amountCents = Math.round(amount * 100);
       const balance = await storage.getWalletBalance(userId);
@@ -4272,14 +3630,18 @@ export async function registerRoutes(
       if (payoutType === "instant") {
         const user = await storage.getUser(userId);
         if (!user?.stripeConnectAccountId) {
-          return res.status(400).json({ 
-            message: "Instant payouts require a linked debit card. Please add one to enable this feature." 
+          return res.status(400).json({
+            message: "Instant payouts require a linked debit card. Please add one to enable this feature."
           });
         }
       }
 
-      const newBalance = balance - amountCents;
-      await storage.updateWalletBalance(userId, newBalance);
+      // Atomic debit with a non-negative guard — prevents two concurrent withdrawals from
+      // both passing the balance check above and double-spending the wallet.
+      const newBalance = await storage.adjustWalletBalance(userId, -amountCents);
+      if (newBalance === null) {
+        return res.status(400).json({ message: "Insufficient wallet balance" });
+      }
 
       // Calculate estimated arrival
       const estimatedArrival = new Date();
@@ -4319,10 +3681,40 @@ export async function registerRoutes(
         leagueId: leagueId || undefined,
       });
 
-      // Simulate processing (in production, would call Stripe)
-      await storage.updateWithdrawal(withdrawal.id, { 
-        status: "processing",
+      // Attempt the real payout (gated behind ENABLE_REAL_PAYOUTS; otherwise "simulated").
+      const connectAccountId = await storage.getUserStripeConnectId(userId);
+      const payoutResult = await sendStripePayout({
+        userId,
+        connectAccountId,
+        netAmountCents: netAmount,
+        instant: payoutType === "instant",
+        description: `LeaguePay ${payoutReason} payout`,
+      });
+
+      if (payoutResult.status === "failed") {
+        // No funds left Stripe — refund the wallet so the user doesn't lose money on a failed payout.
+        const refundedBalance = (await storage.adjustWalletBalance(userId, amountCents, { allowNegative: true })) ?? newBalance + amountCents;
+        await storage.createWalletTransaction({
+          userId,
+          type: "withdrawal_reversal",
+          amount: amountCents,
+          balanceAfter: refundedBalance,
+          description: `Reversal — withdrawal failed: ${payoutResult.failureReason}`,
+          relatedWithdrawalId: withdrawal.id,
+          leagueId: leagueId || undefined,
+        });
+        await storage.updateWithdrawal(withdrawal.id, { status: "failed", failureReason: payoutResult.failureReason });
+        return res.status(400).json({ message: payoutResult.failureReason, newBalance: refundedBalance });
+      }
+
+      // "simulated" preserves the prior dev behavior; real results carry transfer/payout ids.
+      const finalStatus = payoutResult.status === "paid" ? "completed" : "processing";
+      await storage.updateWithdrawal(withdrawal.id, {
+        status: finalStatus,
         processedAt: new Date(),
+        ...(payoutResult.status === "paid" ? { completedAt: new Date() } : {}),
+        ...(payoutResult.transferId ? { stripeTransferId: payoutResult.transferId } : {}),
+        ...(payoutResult.payoutId ? { stripePayoutId: payoutResult.payoutId } : {}),
       });
 
       const feePercent = payoutType === "instant" ? "2.5%" : "1%";
@@ -4336,7 +3728,7 @@ export async function registerRoutes(
           totalFee,
           netAmount,
           payoutType,
-          status: "processing",
+          status: finalStatus,
           estimatedArrival: estimatedArrival.toISOString(),
           destination: {
             type: payoutType === "instant" ? "card" : "bank",
@@ -4356,6 +3748,11 @@ export async function registerRoutes(
 
   app.post("/api/wallet/deposit", isAuthenticated, async (req: any, res) => {
     try {
+      // Under the Stripe-held-funds model the wallet only reflects what Stripe is holding (winnings),
+      // so there is no custodial balance to "top up". Pay buy-ins directly via card/bank instead.
+      if (REAL_PAYOUTS_ENABLED) {
+        return res.status(400).json({ message: "Wallet deposits aren't available — pay league buy-ins directly with a card or bank account.", code: "deposits_disabled" });
+      }
       const userId = req.user.claims.sub;
       const schema = z.object({
         amount: z.number().positive().min(5).max(10000),
@@ -4370,7 +3767,8 @@ export async function registerRoutes(
       const baseUrl = `${protocol}://${host}`;
 
       const session = await stripe.checkout.sessions.create({
-        payment_method_types: ['card'],
+        // Card + ACH/e-check (ACH is near-free and settles async via the webhook).
+        payment_method_types: ['card', 'us_bank_account'],
         line_items: [{
           price_data: {
             currency: 'usd',
@@ -4855,6 +4253,70 @@ export async function registerRoutes(
     } catch (error: any) {
       console.error("Admin wallet adjust error:", error);
       res.status(500).json({ message: "Could not adjust wallet balance" });
+    }
+  });
+
+  // Admin: list chargebacks/disputes (most recent first) for the dispute queue.
+  app.get("/api/admin/disputes", isAuthenticated, isAdminUser, async (req: any, res) => {
+    try {
+      res.json(await storage.getAllDisputes());
+    } catch (error: any) {
+      console.error("List disputes error:", error);
+      res.status(500).json({ message: "Could not fetch disputes" });
+    }
+  });
+
+  // Admin/platform refund of a dues payment. Reverses the member's paid status and, when real money
+  // is enabled, issues the Stripe refund; otherwise it records the refund intent (ledger/status).
+  app.post("/api/admin/payments/:id/refund", isAuthenticated, isAdminUser, async (req: any, res) => {
+    try {
+      const adminId = req.user.claims.sub;
+      const { reason } = req.body || {};
+      const payment = await storage.getPayment(req.params.id);
+      if (!payment) return res.status(404).json({ message: "Payment not found" });
+      if (payment.status === "refunded") return res.status(400).json({ message: "Payment already refunded" });
+
+      let stripeRefundId: string | undefined;
+      if (REAL_PAYOUTS_ENABLED && payment.stripePaymentIntentId) {
+        try {
+          const stripe = await getUncachableStripeClient();
+          const refund = await stripe.refunds.create({ payment_intent: payment.stripePaymentIntentId, reason: "requested_by_customer" });
+          stripeRefundId = refund.id;
+        } catch (e: any) {
+          return res.status(502).json({ message: `Stripe refund failed: ${e.message}` });
+        }
+      }
+
+      await storage.updatePayment(payment.id, { status: "refunded" });
+      // Flip the member back to unpaid so the league reflects reality.
+      const member = await storage.getMember(payment.memberId);
+      if (member) {
+        await storage.updateMember(member.id, { paymentStatus: "unpaid", paidAt: null });
+        if (member.userId) {
+          await storage.createNotification({
+            userId: member.userId,
+            type: "payment_refunded",
+            title: "Payment Refunded",
+            message: `Your $${(payment.amount / 100).toFixed(2)} payment was refunded${reason ? `: ${reason}` : ""}.`,
+            leagueId: payment.leagueId,
+            category: "payments",
+          });
+        }
+      }
+      await storage.createAuditLog({
+        leagueId: payment.leagueId,
+        userId: adminId,
+        userName: "Admin",
+        action: "payment_refunded",
+        entityType: "payment",
+        entityId: payment.id,
+        details: { amount: payment.amount, reason: reason || null, stripeRefundId: stripeRefundId || null, simulated: !REAL_PAYOUTS_ENABLED },
+      });
+
+      res.json({ success: true, refunded: payment.amount, stripeRefundId: stripeRefundId || null, simulated: !REAL_PAYOUTS_ENABLED });
+    } catch (error: any) {
+      console.error("Refund payment error:", error);
+      res.status(500).json({ message: "Could not refund payment" });
     }
   });
 
@@ -5664,17 +5126,21 @@ export async function registerRoutes(
       
       const memberIds = allMembers.map(m => m.id);
       
-      // Get all winnings transactions
+      // Get all winnings totals in ONE grouped query (was an N+1: one query per user).
       const winningsData: Record<string, number> = {};
-      for (const user of allUsers) {
-        const transactions = await db.select().from(walletTransactions)
+      if (userIds.length > 0) {
+        const winningsRows = await db.select({
+          userId: walletTransactions.userId,
+          total: sql<number>`sum(${walletTransactions.amount})`,
+        }).from(walletTransactions)
           .where(and(
-            eq(walletTransactions.userId, user.id),
-            eq(walletTransactions.type, "winnings")
-          ));
-        const total = transactions.reduce((sum, t) => sum + t.amount, 0);
-        if (total > 0) {
-          winningsData[user.id] = total;
+            inArray(walletTransactions.userId, userIds),
+            eq(walletTransactions.type, "winnings"),
+          ))
+          .groupBy(walletTransactions.userId);
+        for (const row of winningsRows) {
+          const total = Number(row.total) || 0;
+          if (total > 0) winningsData[row.userId] = total;
         }
       }
       
@@ -6860,7 +6326,14 @@ export async function registerRoutes(
       if (grid.status !== "open") {
         return res.status(400).json({ message: "Grid is not open for purchases" });
       }
-      
+
+      // Geo-gate: squares is pure chance → gate more tightly than fantasy (see COMPLIANCE.md).
+      const squaresBuyerState = (await storage.getUser(userId))?.state;
+      const squaresGeo = await evaluateGeoAsync({ product: "squares", userState: squaresBuyerState, req });
+      if (!squaresGeo.allowed) {
+        return res.status(403).json({ message: squaresGeo.message, code: "geo_restricted", state: squaresGeo.state });
+      }
+
       // Check entry deadline
       if (grid.entryDeadline && new Date() > grid.entryDeadline) {
         return res.status(400).json({ message: "Entry deadline has passed" });
@@ -6954,7 +6427,16 @@ export async function registerRoutes(
         });
       }
       
-      const newBalance = await storage.updateWalletBalance(userId, -totalCost);
+      const newBalance = await storage.adjustWalletBalance(userId, -totalCost);
+      if (newBalance === null) {
+        // Lost the race against a concurrent debit — roll back the square reservations.
+        for (const sqId of purchasedSquareIds) {
+          await storage.updateSquare(sqId, { userId: null, purchasedAt: null });
+        }
+        return res.status(400).json({
+          message: `Insufficient wallet balance. You need ${formatCurrency(totalCost, "USD")}.`,
+        });
+      }
       await storage.createWalletTransaction({
         userId,
         type: "squares_purchase",
@@ -7526,12 +7008,12 @@ export async function registerRoutes(
         });
         
         // Add to wallet
-        const winnerNewBalance = await storage.updateWalletBalance(winningSquare.userId, normalPayout);
+        const winnerNewBalance = await storage.adjustWalletBalance(winningSquare.userId, normalPayout, { allowNegative: true });
         await storage.createWalletTransaction({
           userId: winningSquare.userId,
           type: "squares_winnings",
           amount: normalPayout,
-          balanceAfter: winnerNewBalance,
+          balanceAfter: winnerNewBalance ?? 0,
           description: `${data.quarter.toUpperCase()} winner in "${grid.name}" (${data.homeScore}-${data.awayScore})`,
         });
         
@@ -7564,12 +7046,12 @@ export async function registerRoutes(
             status: "pending",
           });
           
-          const reverseNewBalance = await storage.updateWalletBalance(reverseSquare.userId, reversePayout);
+          const reverseNewBalance = await storage.adjustWalletBalance(reverseSquare.userId, reversePayout, { allowNegative: true });
           await storage.createWalletTransaction({
             userId: reverseSquare.userId,
             type: "squares_winnings",
             amount: reversePayout,
-            balanceAfter: reverseNewBalance,
+            balanceAfter: reverseNewBalance ?? 0,
             description: `${data.quarter.toUpperCase()} reverse winner in "${grid.name}" (${data.homeScore}-${data.awayScore})`,
           });
           
@@ -7649,12 +7131,12 @@ export async function registerRoutes(
       const purchasedSquares = allSquares.filter(s => s.userId);
       
       for (const sq of purchasedSquares) {
-        const refundBalance = await storage.updateWalletBalance(sq.userId!, grid.pricePerSquare);
+        const refundBalance = await storage.adjustWalletBalance(sq.userId!, grid.pricePerSquare, { allowNegative: true });
         await storage.createWalletTransaction({
           userId: sq.userId!,
           type: "squares_refund",
           amount: grid.pricePerSquare,
-          balanceAfter: refundBalance,
+          balanceAfter: refundBalance ?? 0,
           description: `Refund for cancelled grid "${grid.name}"`,
         });
         
@@ -7700,7 +7182,8 @@ export async function registerRoutes(
       if (!isCommissioner && !isCoCommissioner && !isMember) {
         return res.status(403).json({ message: "Only league members can run simulations" });
       }
-      
+
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       const simulationId = await runPlayoffSimulation(leagueId, league.sleeperId);
       
       res.json({ simulationId });
@@ -7720,6 +7203,7 @@ export async function registerRoutes(
         return res.status(404).json({ message: "League not found" });
       }
       
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       const { runWhatIfSimulation } = await import("./simulation");
       const result = await runWhatIfSimulation(leagueId, league.sleeperId, lockedResults || []);
       
@@ -7886,7 +7370,8 @@ export async function registerRoutes(
       }
       
       const memberList = await storage.getMembersByLeague(leagueId);
-      
+
+      if (!league.sleeperId) return res.status(400).json({ message: "This feature requires a Sleeper-linked league." });
       const rosters = await fetchSleeperRosters(league.sleeperId);
       
       const teams: TeamStanding[] = memberList.map((member, idx) => {
@@ -8137,11 +7622,16 @@ export async function registerRoutes(
   });
 
   // Update lottery event teams
-  app.put("/api/lottery-events/:id/teams", async (req, res) => {
+  app.put("/api/lottery-events/:id/teams", isAuthenticated, async (req: any, res) => {
     try {
       const event = await storage.getLotteryEvent(req.params.id);
       if (!event) {
         return res.status(404).json({ message: "Lottery event not found" });
+      }
+
+      // Only the event's creator may alter its teams (these define the draft-lottery outcome).
+      if (event.createdByUserId && event.createdByUserId !== req.user.id) {
+        return res.status(403).json({ message: "Only the event creator can edit teams" });
       }
 
       const { teams } = req.body;
@@ -8175,7 +7665,7 @@ export async function registerRoutes(
   });
 
   // Start a lottery event (commissioner only)
-  app.post("/api/lottery-events/:id/start", async (req: any, res) => {
+  app.post("/api/lottery-events/:id/start", isAuthenticated, async (req: any, res) => {
     try {
       const event = await storage.getLotteryEvent(req.params.id);
       if (!event) {
@@ -8212,11 +7702,16 @@ export async function registerRoutes(
   });
 
   // Complete a lottery event with results
-  app.post("/api/lottery-events/:id/complete", async (req, res) => {
+  app.post("/api/lottery-events/:id/complete", isAuthenticated, async (req: any, res) => {
     try {
       const event = await storage.getLotteryEvent(req.params.id);
       if (!event) {
         return res.status(404).json({ message: "Lottery event not found" });
+      }
+
+      // Only the creator may finalize results — otherwise anyone could force a chosen draft order.
+      if (event.createdByUserId && event.createdByUserId !== req.user.id) {
+        return res.status(403).json({ message: "Only the event creator can complete this event" });
       }
 
       const { results, raceReplay } = req.body;
@@ -8373,7 +7868,7 @@ export async function registerRoutes(
   });
 
   // Update reveal state (commissioner only)
-  app.put("/api/lottery-events/:id/reveal-state", async (req: any, res) => {
+  app.put("/api/lottery-events/:id/reveal-state", isAuthenticated, async (req: any, res) => {
     try {
       const event = await storage.getLotteryEvent(req.params.id);
       if (!event) {
@@ -8443,7 +7938,7 @@ export async function registerRoutes(
   });
 
   // Schedule a lottery event
-  app.put("/api/lottery-events/:id/schedule", async (req: any, res) => {
+  app.put("/api/lottery-events/:id/schedule", isAuthenticated, async (req: any, res) => {
     try {
       const event = await storage.getLotteryEvent(req.params.id);
       if (!event) {
@@ -8693,11 +8188,24 @@ export async function registerRoutes(
         return res.status(403).json({ message: "Not authorized to update this listing" });
       }
       
-      const updateData = { ...req.body };
-      if (updateData.expiresAt) {
-        updateData.expiresAt = new Date(updateData.expiresAt);
+      // Whitelist only editable fields — never trust the raw body, which could otherwise
+      // overwrite sellerId/commissionerId/price/status/spotsAvailable (mass-assignment).
+      const updateSchema = z.object({
+        title: z.string().min(1).max(200).optional(),
+        description: z.string().max(5000).optional(),
+        sellerMessage: z.string().max(5000).optional(),
+        welcomeMessage: z.string().max(5000).optional(),
+        groupChatLink: z.string().max(500).optional(),
+        price: z.number().int().nonnegative().optional(),
+        spotsAvailable: z.number().int().nonnegative().optional(),
+        expiresAt: z.union([z.string(), z.date()]).optional(),
+      }).strict();
+      const parsed = updateSchema.parse(req.body);
+      const updateData: Record<string, any> = { ...parsed };
+      if (parsed.expiresAt) {
+        updateData.expiresAt = new Date(parsed.expiresAt);
       }
-      
+
       const updated = await storage.updateMarketplaceListing(req.params.id, updateData);
       res.json(updated);
     } catch (error: any) {
@@ -8974,18 +8482,18 @@ export async function registerRoutes(
           sleeperInviteLink: sleeperInviteLink.trim(),
         });
         
-        if (listing.type === 'team_sale' && listing.sellerId) {
+        if (listing.type === 'team_sale' && listing.sellerId && !claim.sellerPaidAt) {
           const sellerAmount = listing.price;
-          await storage.updateWalletBalance(listing.sellerId, sellerAmount);
+          // Mark paid first (idempotency guard) so a concurrent/duplicate approval can't double-credit.
+          await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
+          const sellerBalance = await storage.adjustWalletBalance(listing.sellerId, sellerAmount, { allowNegative: true });
           await storage.createWalletTransaction({
             userId: listing.sellerId,
             type: 'team_sale_credit',
             amount: sellerAmount,
-            description: `Team sale from ${listing.title}`,
-            referenceId: claim.id,
-            referenceType: 'listing_claim',
+            balanceAfter: sellerBalance ?? 0,
+            description: `Team sale from ${listing.title} (claim ${claim.id})`,
           });
-          await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
         }
         
         const newSpotsAvailable = listing.spotsAvailable - 1;
@@ -9210,18 +8718,18 @@ export async function registerRoutes(
               }
             }
             
-            if (listing.type === 'team_sale' && listing.sellerId) {
+            if (listing.type === 'team_sale' && listing.sellerId && !claim.sellerPaidAt) {
               const sellerAmount = listing.price;
-              await storage.updateWalletBalance(listing.sellerId, sellerAmount);
+              // Mark paid first (idempotency guard) so a concurrent/duplicate path can't double-credit.
+              await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
+              const sellerBalance = await storage.adjustWalletBalance(listing.sellerId, sellerAmount, { allowNegative: true });
               await storage.createWalletTransaction({
                 userId: listing.sellerId,
                 type: 'team_sale_credit',
                 amount: sellerAmount,
-                description: `Team sale from ${listing.title}`,
-                referenceId: claim.id,
-                referenceType: 'listing_claim',
+                balanceAfter: sellerBalance ?? 0,
+                description: `Team sale from ${listing.title} (claim ${claim.id})`,
               });
-              await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
             }
 
             const league = await storage.getLeague(listing.leagueId);
@@ -9653,84 +9161,6 @@ ${listing.description || ''}
     }
   });
 
-  // T015: Side bet leaderboard
-  app.get("/api/leagues/:leagueId/bet-leaderboard", isAuthenticated, async (req, res) => {
-    try {
-      const challenges = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.leagueId, req.params.leagueId));
-      const settled = challenges.filter(c => c.status === 'settled');
-      
-      const stats: Record<string, { name: string; won: number; lost: number; netProfit: number }> = {};
-      
-      for (const c of settled) {
-        const winnerId = c.winnerId;
-        const loserId = winnerId === c.challengerId ? c.challengedId : c.challengerId;
-        const amount = c.wagerAmount || 0;
-        
-        if (winnerId) {
-          if (!stats[winnerId]) stats[winnerId] = { name: '', won: 0, lost: 0, netProfit: 0 };
-          stats[winnerId].won++;
-          stats[winnerId].netProfit += amount;
-        }
-        if (loserId) {
-          if (!stats[loserId]) stats[loserId] = { name: '', won: 0, lost: 0, netProfit: 0 };
-          stats[loserId].lost++;
-          stats[loserId].netProfit -= amount;
-        }
-      }
-      
-      const members = await storage.getMembersByLeague(req.params.leagueId);
-      for (const [userId, s] of Object.entries(stats)) {
-        const member = members.find(m => m.userId === userId);
-        s.name = member?.displayName || 'Unknown';
-      }
-      
-      const leaderboard = Object.entries(stats)
-        .map(([userId, s]) => ({
-          userId,
-          ...s,
-          winRate: s.won + s.lost > 0 ? Math.round((s.won / (s.won + s.lost)) * 100) : 0,
-        }))
-        .sort((a, b) => b.netProfit - a.netProfit);
-      
-      res.json(leaderboard);
-    } catch (error: any) {
-      res.status(500).json({ message: "Failed to get bet leaderboard" });
-    }
-  });
-
-  // T028: Personal betting stats
-  app.get("/api/leagues/:leagueId/my-bet-stats", isAuthenticated, async (req, res) => {
-    try {
-      const userId = req.user!.id;
-      const allChallenges = await db.select().from(weeklyChallenges)
-        .where(eq(weeklyChallenges.leagueId, req.params.leagueId));
-      const myChallenges = allChallenges.filter(c => 
-        (c.challengerId === userId || c.challengedId === userId) && c.status === 'settled'
-      );
-      
-      let won = 0, lost = 0, totalWagered = 0, netPL = 0;
-      for (const c of myChallenges) {
-        totalWagered += c.wagerAmount || 0;
-        if (c.winnerId === userId) {
-          won++;
-          netPL += c.wagerAmount || 0;
-        } else {
-          lost++;
-          netPL -= c.wagerAmount || 0;
-        }
-      }
-      
-      res.json({
-        won, lost, totalWagered, netPL,
-        winRate: won + lost > 0 ? Math.round((won / (won + lost)) * 100) : 0,
-        totalBets: won + lost,
-      });
-    } catch (error: any) {
-      res.status(500).json({ message: "Failed to get bet stats" });
-    }
-  });
-
   // T009: Update league auto-reminder settings
   app.patch("/api/leagues/:id/reminder-settings", isAuthenticated, async (req, res) => {
     try {
@@ -9763,31 +9193,9 @@ ${listing.description || ''}
   });
 
   // T050: Commissioner activity feed
-  app.get("/api/commissioner/activity-feed", isAuthenticated, async (req, res) => {
-    try {
-      const userId = req.user!.id;
-      const leagues = await storage.getLeaguesByCommissioner(userId);
-      const notifications = await storage.getNotificationsByUser(userId);
-      
-      const recentActivity = notifications
-        .filter(n => ['member_paid', 'payment_deadline_expired', 'marketplace_claim', 'payout_vote'].includes(n.type))
-        .slice(0, 20)
-        .map(n => ({
-          id: n.id,
-          type: n.type,
-          title: n.title,
-          message: n.message,
-          leagueName: n.leagueName,
-          leagueId: n.leagueId,
-          createdAt: n.createdAt,
-          actionUrl: n.actionUrl,
-        }));
-      
-      res.json(recentActivity);
-    } catch (error: any) {
-      res.status(500).json({ message: "Failed to get activity feed" });
-    }
-  });
+  // NOTE: the commissioner activity-feed handler lives below (the richer payments+notifications+votes
+  // version whose {title, description, timestamp} shape matches the client). An earlier, simpler
+  // duplicate registration here shadowed it and returned the wrong field names — removed.
 
   // T041: Buyer reputation score
   app.get("/api/users/:userId/reputation", async (req, res) => {
@@ -10287,12 +9695,13 @@ ${listing.description || ''}
   app.patch("/api/user/profile", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { firstName, lastName, profileImageUrl } = req.body;
+      const { firstName, lastName, profileImageUrl, state } = req.body;
 
       const updateData: Record<string, any> = {};
       if (typeof firstName === "string") updateData.firstName = firstName;
       if (typeof lastName === "string") updateData.lastName = lastName;
       if (typeof profileImageUrl === "string") updateData.profileImageUrl = profileImageUrl || null;
+      if (typeof state === "string") updateData.state = state.trim().toUpperCase().slice(0, 2) || null;
 
       if (Object.keys(updateData).length === 0) {
         return res.status(400).json({ message: "No fields to update" });
@@ -10304,8 +9713,7 @@ ${listing.description || ''}
         return res.status(404).json({ message: "User not found" });
       }
 
-      const { passwordHash, password_hash, ...safeUser } = updated as any;
-      res.json(safeUser);
+      res.json(stripPasswordHash(updated as any));
     } catch (error: any) {
       console.error("Update profile error:", error);
       res.status(500).json({ message: "Could not update profile" });
@@ -10367,7 +9775,7 @@ ${listing.description || ''}
         return res.status(404).json({ message: "User not found" });
       }
 
-      const { passwordHash, password_hash, resetToken, resetTokenExpiry, ...safeUser } = user as any;
+      const safeUser = stripPasswordHash(user as any);
 
       const userLeagues = await storage.getLeaguesByCommissioner(userId);
       const userNotifications = await storage.getNotificationsByUser(userId);
@@ -10921,11 +10329,29 @@ ${listing.description || ''}
     }
   });
 
+  // Authorize a write to a fantasy tracker profile. Guest profiles (userId null) stay open — the
+  // public no-signup tool treats profileId/shareToken as a bearer. Claimed profiles (userId set)
+  // may only be modified by that same logged-in user, closing cross-account tampering.
+  const assertProfileWritable = async (
+    req: any,
+    profileId: string | undefined,
+  ): Promise<{ ok: true } | { ok: false; status: number; message: string }> => {
+    if (!profileId) return { ok: false, status: 400, message: "Missing profile" };
+    const profile = await storage.getFantasyProfileById(profileId);
+    if (!profile) return { ok: false, status: 404, message: "Profile not found" };
+    if (profile.userId && profile.userId !== req.session?.userId) {
+      return { ok: false, status: 403, message: "Not authorized for this profile" };
+    }
+    return { ok: true };
+  };
+
   // Add entry (auth or guest — guest passes profileId in body)
   app.post("/api/fantasy-stats/entries", async (req: any, res) => {
     try {
       const { profileId, year, leagueName, platform, duesPaid, winnings, notes } = req.body;
       if (!profileId || !year || !leagueName) return res.status(400).json({ message: "Missing required fields" });
+      const auth = await assertProfileWritable(req, profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       const entry = await storage.createFantasyEntry({ profileId, year: Number(year), leagueName, platform: platform || "Other", duesPaid: Math.round((duesPaid || 0) * 100), winnings: Math.round((winnings || 0) * 100), notes });
       res.json(entry);
     } catch (err: any) {
@@ -10936,6 +10362,10 @@ ${listing.description || ''}
   // Update entry
   app.patch("/api/fantasy-stats/entries/:id", async (req: any, res) => {
     try {
+      const existing = await storage.getFantasyEntryById(req.params.id);
+      if (!existing) return res.status(404).json({ message: "Entry not found" });
+      const auth = await assertProfileWritable(req, existing.profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       const { year, leagueName, platform, duesPaid, winnings, notes } = req.body;
       const updated = await storage.updateFantasyEntry(req.params.id, {
         ...(year !== undefined && { year: Number(year) }),
@@ -10953,8 +10383,12 @@ ${listing.description || ''}
   });
 
   // Delete entry
-  app.delete("/api/fantasy-stats/entries/:id", async (req, res) => {
+  app.delete("/api/fantasy-stats/entries/:id", async (req: any, res) => {
     try {
+      const existing = await storage.getFantasyEntryById(req.params.id);
+      if (!existing) return res.status(404).json({ message: "Entry not found" });
+      const auth = await assertProfileWritable(req, existing.profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       await storage.deleteFantasyEntry(req.params.id);
       res.json({ success: true });
     } catch (err: any) {
@@ -10980,6 +10414,8 @@ ${listing.description || ''}
     try {
       const { profileId, leagueName, platform, yearJoined, entryFee, annualDues, yearsHeld, salePrice, estCurrentValue, status, notes } = req.body;
       if (!profileId || !leagueName || !yearJoined) return res.status(400).json({ message: "Missing required fields" });
+      const auth = await assertProfileWritable(req, profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       const investment = await storage.createDynastyInvestment({
         profileId,
         leagueName,
@@ -11002,6 +10438,10 @@ ${listing.description || ''}
   // PATCH /api/fantasy-stats/dynasty/:id
   app.patch("/api/fantasy-stats/dynasty/:id", async (req: any, res) => {
     try {
+      const existing = await storage.getDynastyInvestmentById(req.params.id);
+      if (!existing) return res.status(404).json({ message: "Investment not found" });
+      const auth = await assertProfileWritable(req, existing.profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       const { leagueName, platform, yearJoined, entryFee, annualDues, yearsHeld, salePrice, estCurrentValue, status, notes } = req.body;
       const updated = await storage.updateDynastyInvestment(req.params.id, {
         ...(leagueName !== undefined && { leagueName }),
@@ -11023,8 +10463,12 @@ ${listing.description || ''}
   });
 
   // DELETE /api/fantasy-stats/dynasty/:id
-  app.delete("/api/fantasy-stats/dynasty/:id", async (req, res) => {
+  app.delete("/api/fantasy-stats/dynasty/:id", async (req: any, res) => {
     try {
+      const existing = await storage.getDynastyInvestmentById(req.params.id);
+      if (!existing) return res.status(404).json({ message: "Investment not found" });
+      const auth = await assertProfileWritable(req, existing.profileId);
+      if (!auth.ok) return res.status(auth.status).json({ message: auth.message });
       await storage.deleteDynastyInvestment(req.params.id);
       res.json({ success: true });
     } catch (err: any) {

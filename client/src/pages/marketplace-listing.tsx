@@ -1301,12 +1301,12 @@ export default function MarketplaceListingPage() {
                   )}
                 </>
               ) : (
-                <a href={`/auth?returnUrl=${encodeURIComponent(`/marketplace/${id}`)}`} className="w-full block">
-                  <Button className="w-full" size="lg" data-testid="button-sign-in-to-claim">
+                <Button className="w-full" size="lg" data-testid="button-sign-in-to-claim" asChild>
+                  <Link href={`/auth?returnUrl=${encodeURIComponent(`/marketplace/${id}`)}`} className="w-full block">
                     <LogIn className="mr-2 h-4 w-4" />
                     Sign In to {requiresApproval ? "Apply" : "Claim"}
-                  </Button>
-                </a>
+                  </Link>
+                </Button>
               )}
 
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1594,7 +1594,7 @@ export default function MarketplaceListingPage() {
               {!user && (
                 <p className="text-xs text-muted-foreground text-center">
                   You must be signed in to submit a report.{" "}
-                  <a href="/auth" className="text-primary hover:underline">Sign in</a>
+                  <Link href="/auth" className="text-primary hover:underline">Sign in</Link>
                 </p>
               )}
             </>

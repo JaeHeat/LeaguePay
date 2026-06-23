@@ -1976,12 +1976,10 @@ export default function TradeCalculator() {
               <AlertTriangle className="w-4 h-4" />
               Values are estimates based on dynasty market data and may vary by league
             </div>
-            <Link href="/valuation">
-              <Button variant="ghost" className="text-primary" data-testid="link-valuation">
+            <Button variant="ghost" className="text-primary" data-testid="link-valuation" asChild><Link href="/valuation">
                 Try Team Valuation
                 <ExternalLink className="w-4 h-4 ml-1" />
-              </Button>
-            </Link>
+            </Link></Button>
           </CardContent>
         </Card>
       </main>

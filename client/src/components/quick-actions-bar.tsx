@@ -1,10 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { 
-  Plus, CreditCard, Wallet, Trophy, BarChart3,
-  Calculator, Users, ArrowRight
-} from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 
 interface QuickAction {
   label: string;
@@ -31,22 +28,6 @@ const actions: QuickAction[] = [
     href: "/wallet",
     color: "bg-green-500/10 text-green-500 hover:bg-green-500/20",
     testId: "button-quick-wallet",
-  },
-  {
-    label: "Trade Calculator",
-    description: "Analyze Trades",
-    icon: Calculator,
-    href: "/trade-calculator",
-    color: "bg-purple-500/10 text-purple-500 hover:bg-purple-500/20",
-    testId: "button-quick-trade",
-  },
-  {
-    label: "Power Rankings",
-    description: "Team Rankings",
-    icon: BarChart3,
-    href: "/power-rankings",
-    color: "bg-orange-500/10 text-orange-500 hover:bg-orange-500/20",
-    testId: "button-quick-rankings",
   },
 ];
 
@@ -75,17 +56,15 @@ export function QuickActionsBar() {
     >
       {actions.map((action) => (
         <motion.div key={action.label} variants={item}>
-          <Link href={action.href}>
-            <Button
+          <Button
               variant="outline"
               className={`w-full h-auto py-4 flex-col gap-1 ${action.color} border-transparent`}
               data-testid={action.testId}
-            >
+             asChild><Link href={action.href}>
               <action.icon className="w-5 h-5" />
               <span className="font-medium text-sm">{action.label}</span>
               <span className="text-xs opacity-70">{action.description}</span>
-            </Button>
-          </Link>
+          </Link></Button>
         </motion.div>
       ))}
     </motion.div>
@@ -104,25 +83,15 @@ export function QuickActionsCompact({ showImport = true }: QuickActionCompactPro
       className="flex items-center gap-2 overflow-x-auto pb-2"
     >
       {showImport && (
-        <Link href="/create-league">
-          <Button size="sm" className="gap-2 whitespace-nowrap" data-testid="button-quick-import-compact">
+        <Button size="sm" className="gap-2 whitespace-nowrap" data-testid="button-quick-import-compact" asChild><Link href="/create-league">
             <Plus className="w-4 h-4" />
             Import League
-          </Button>
-        </Link>
+        </Link></Button>
       )}
-      <Link href="/wallet">
-        <Button size="sm" variant="outline" className="gap-2 whitespace-nowrap" data-testid="button-quick-wallet-compact">
+      <Button size="sm" variant="outline" className="gap-2 whitespace-nowrap" data-testid="button-quick-wallet-compact" asChild><Link href="/wallet">
           <Wallet className="w-4 h-4" />
           Wallet
-        </Button>
-      </Link>
-      <Link href="/trade-calculator">
-        <Button size="sm" variant="outline" className="gap-2 whitespace-nowrap" data-testid="button-quick-trade-compact">
-          <Calculator className="w-4 h-4" />
-          Trade Calc
-        </Button>
-      </Link>
+      </Link></Button>
     </motion.div>
   );
 }

@@ -3,10 +3,12 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Zap, Building2, Clock, Check, AlertCircle, Loader2 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Zap, Building2, Clock, Check, AlertCircle, Loader2, ShieldCheck, MailWarning } from "lucide-react";
 import { formatCurrency } from "@shared/currencies";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
 import { PAYOUT_FEES } from "@shared/schema";
 
 interface PayoutOptionsProps {
@@ -61,7 +63,11 @@ export function PayoutOptions({
   const [selectedType, setSelectedType] = useState<"standard" | "instant" | null>(preSelectedType ?? null);
   const [processingState, setProcessingState] = useState<"idle" | "processing" | "success">("idle");
   const [payoutResult, setPayoutResult] = useState<PayoutResponse | null>(null);
+  const [totpCode, setTotpCode] = useState("");
   const { toast } = useToast();
+  const { user } = useAuth();
+  const emailVerified = (user as any)?.emailVerified;
+  const totpEnabled = (user as any)?.totpEnabled;
 
   const amountCents = Math.round(amount * 100);
   
@@ -83,6 +89,7 @@ export function PayoutOptions({
         payoutType,
         payoutReason,
         leagueId,
+        ...(totpEnabled ? { totpCode } : {}),
       });
       return response.json() as Promise<PayoutResponse>;
     },
@@ -107,10 +114,43 @@ export function PayoutOptions({
   });
 
   const handlePayout = (type: "standard" | "instant") => {
+    if (emailVerified === false) {
+      toast({ title: "Verify your email first", description: "Confirm your email (Profile → Security) before withdrawing.", variant: "destructive" });
+      return;
+    }
+    if (totpEnabled && !totpCode.trim()) {
+      toast({ title: "2FA code required", description: "Enter the code from your authenticator app to confirm this withdrawal.", variant: "destructive" });
+      return;
+    }
     setSelectedType(type);
     setProcessingState("processing");
     withdrawMutation.mutate(type);
   };
+
+  // A small gate block shown above the payout options when email/2FA requirements aren't met.
+  const gateBlock = (
+    <>
+      {emailVerified === false && (
+        <div className="flex items-start gap-2 p-3 rounded-lg border border-amber-500/30 bg-amber-500/5 text-sm mb-3" data-testid="gate-email-unverified">
+          <MailWarning className="w-4 h-4 text-amber-500 mt-0.5 shrink-0" />
+          <span>Verify your email before withdrawing — open <span className="font-medium">Profile → Security</span> to resend the link.</span>
+        </div>
+      )}
+      {totpEnabled && (
+        <div className="p-3 rounded-lg border bg-muted/30 mb-3" data-testid="gate-totp">
+          <label className="text-xs font-medium flex items-center gap-1 mb-1.5"><ShieldCheck className="w-3.5 h-3.5 text-primary" /> Authenticator code</label>
+          <Input
+            value={totpCode}
+            onChange={(e) => setTotpCode(e.target.value)}
+            placeholder="6-digit code (or recovery code)"
+            inputMode="numeric"
+            className="w-56"
+            data-testid="input-withdraw-totp"
+          />
+        </div>
+      )}
+    </>
+  );
 
   if (checkingEligibility) {
     return (
@@ -200,6 +240,7 @@ export function PayoutOptions({
 
   return (
     <div className="space-y-4">
+      {gateBlock}
       {isChampionship && (
         <div className="text-center space-y-2 pb-4">
           <h2 className="text-2xl font-bold">Congratulations!</h2>

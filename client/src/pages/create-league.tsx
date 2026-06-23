@@ -623,12 +623,10 @@ export default function CreateLeague() {
                   </Button>
                 </a>
               </div>
-              <Link href={createdLeagueId ? `/leagues/${createdLeagueId}/progress` : "#"}>
-                <Button variant="outline" className="w-full gap-2" data-testid="link-share-progress">
+              <Button variant="outline" className="w-full gap-2" data-testid="link-share-progress" asChild><Link href={createdLeagueId ? `/leagues/${createdLeagueId}/progress` : "#"}>
                   <ExternalLink className="w-4 h-4" />
                   View Share Progress Board
-                </Button>
-              </Link>
+              </Link></Button>
               <Button
                 className="w-full gap-2"
                 onClick={() => {
@@ -659,12 +657,10 @@ export default function CreateLeague() {
       </header>
 
       <main className="max-w-2xl mx-auto px-4 py-8">
-        <Link href="/">
-          <Button variant="ghost" className="gap-2 mb-6" data-testid="button-back">
+        <Button variant="ghost" className="gap-2 mb-6" data-testid="button-back" asChild><Link href="/">
             <ArrowLeft className="w-4 h-4" />
             Back to Dashboard
-          </Button>
-        </Link>
+        </Link></Button>
 
         <div className="mb-8">
           <h1 className="text-2xl sm:text-3xl font-bold">Create a League</h1>
@@ -805,10 +801,10 @@ export default function CreateLeague() {
                 <p className="text-xs text-muted-foreground mt-0.5">
                   ESPN, Yahoo, NFL.com and other platforms aren't auto-synced yet, but you can still collect dues. Contact support and we'll manually set up your league.
                 </p>
-                <a href="/support" className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium" data-testid="link-manual-league-support">
+                <Link href="/support" className="mt-2 inline-flex items-center gap-1 text-xs text-primary hover:underline font-medium" data-testid="link-manual-league-support">
                   <ExternalLink className="w-3 h-3" />
                   Request manual league setup
-                </a>
+                </Link>
               </div>
             </CardContent>
           </Card>

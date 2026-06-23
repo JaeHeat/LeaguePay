@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { 
   Trophy, DollarSign, Shield, Zap, ChevronRight, 
   ChevronLeft, Sparkles, Users, Wallet,
-  Store, TrendingUp, ArrowRightLeft, BarChart3, Search, Star
+  Store, Search, Star
 } from "lucide-react";
 
 interface WelcomeModalProps {
@@ -112,72 +112,19 @@ const marketplaceSteps: WelcomeStep[] = [
   },
 ];
 
-const dynastySteps: WelcomeStep[] = [
-  {
-    title: "Dynasty Tools Suite",
-    description: "Powerful valuation and trade analysis tools to dominate your dynasty leagues. Here's what you can do!",
-    icon: TrendingUp,
-    color: "text-primary",
-    bgColor: "bg-primary/10",
-    highlights: [
-      { icon: BarChart3, label: "Player Values", value: "Real-Time" },
-      { icon: ArrowRightLeft, label: "Trade Calc", value: "Fair Deals" },
-      { icon: TrendingUp, label: "Portfolio", value: "Track ROI" },
-    ],
-  },
-  {
-    title: "Player Valuations",
-    description: "Get real-time dynasty player values powered by expert consensus rankings. Know exactly what your roster is worth.",
-    icon: BarChart3,
-    color: "text-blue-500",
-    bgColor: "bg-blue-500/10",
-  },
-  {
-    title: "Trade Calculator",
-    description: "Analyze any trade before you make it. See value comparisons, positional needs, and win-now vs. rebuild impacts.",
-    icon: ArrowRightLeft,
-    color: "text-green-500",
-    bgColor: "bg-green-500/10",
-  },
-  {
-    title: "Dynasty Portfolio",
-    description: "Track your dynasty assets across all leagues. Monitor value trends and identify buy-low, sell-high opportunities.",
-    icon: TrendingUp,
-    color: "text-yellow-500",
-    bgColor: "bg-yellow-500/10",
-  },
-  {
-    title: "Trade Enforcement",
-    description: "Commissioners can set trade rules and value thresholds. Prevent lopsided trades from ruining your league.",
-    icon: Shield,
-    color: "text-purple-500",
-    bgColor: "bg-purple-500/10",
-  },
-];
-
 function detectReferralSource(): ReferralSource {
   const urlParams = new URLSearchParams(window.location.search);
   const refParam = urlParams.get("ref") || urlParams.get("from") || "";
 
   if (refParam === "marketplace") return "marketplace";
-  if (refParam === "dynasty" || refParam === "valuation" || refParam === "trade-calculator") return "dynasty";
 
   const storedRef = localStorage.getItem("leaguepay_referral_source");
   if (storedRef === "marketplace") return "marketplace";
-  if (storedRef === "dynasty") return "dynasty";
 
   const referrer = document.referrer || "";
   const currentPath = window.location.pathname;
 
   if (currentPath.includes("/marketplace") || referrer.includes("/marketplace")) return "marketplace";
-  if (
-    currentPath.includes("/valuation") ||
-    currentPath.includes("/trade-calculator") ||
-    currentPath.includes("/dynasty") ||
-    referrer.includes("/valuation") ||
-    referrer.includes("/trade-calculator") ||
-    referrer.includes("/dynasty")
-  ) return "dynasty";
 
   return "default";
 }
@@ -185,7 +132,6 @@ function detectReferralSource(): ReferralSource {
 function getStepsForSource(source: ReferralSource): WelcomeStep[] {
   switch (source) {
     case "marketplace": return marketplaceSteps;
-    case "dynasty": return dynastySteps;
     default: return defaultSteps;
   }
 }

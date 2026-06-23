@@ -221,11 +221,10 @@ export function NotificationBell() {
           )}
         </div>
         <div className="p-2 border-t">
-          <Link href="/notifications" onClick={() => setOpen(false)}>
-            <Button variant="ghost" size="sm" className="w-full" data-testid="link-view-all-notifications">
+          <Button variant="ghost" size="sm" className="w-full" data-testid="link-view-all-notifications" asChild><Link href="/notifications" onClick={() => setOpen(false)}>
+            
               View All Notifications
-            </Button>
-          </Link>
+          </Link></Button>
         </div>
       </PopoverContent>
     </Popover>

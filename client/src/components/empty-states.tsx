@@ -48,12 +48,10 @@ export function EmptyLeaguesState({ onImport }: EmptyStateProps) {
             transition={{ delay: 0.4 }}
             className="mt-6 space-y-3"
           >
-            <Link href="/create-league">
-              <Button size="lg" className="gap-2" data-testid="button-import-first-league">
+            <Button size="lg" className="gap-2" data-testid="button-import-first-league" asChild><Link href="/create-league">
                 <Plus className="w-5 h-5" />
                 Import from Sleeper
-              </Button>
-            </Link>
+            </Link></Button>
             
             <div className="flex items-center justify-center gap-6 mt-6 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
@@ -125,12 +123,10 @@ export function EmptyWalletState() {
             Win a league to earn payouts, or deposit funds for future buy-ins.
           </p>
           
-          <Link href="/dashboard">
-            <Button variant="outline" className="gap-2" data-testid="button-view-leagues">
+          <Button variant="outline" className="gap-2" data-testid="button-view-leagues" asChild><Link href="/dashboard">
               <Trophy className="w-4 h-4" />
               View Your Leagues
-            </Button>
-          </Link>
+          </Link></Button>
         </CardContent>
       </Card>
     </motion.div>

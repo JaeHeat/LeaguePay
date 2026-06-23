@@ -1,0 +1,21 @@
+# Build context exclusions — keep the image small and never leak local state/secrets.
+node_modules
+dist
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+.DS_Store
+.vscode
+.idea
+coverage
+*.local
+
+# Local-only docs (not needed in the runtime image)
+LAUNCH_HANDOFF.md
+REPLIT_HANDOFF.md
+IMPROVEMENTS.md
+COMPLIANCE.md

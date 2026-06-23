@@ -9,7 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { Trophy, Check, PartyPopper, Home, Wallet, ArrowRight, Copy, MessageCircle, Share2, Users, Calendar, Shield, Lightbulb, CreditCard, Gift, Bell, UserPlus, Download, Mail, Send } from "lucide-react";
+import { Trophy, Check, PartyPopper, Home, Wallet, ArrowRight, Copy, MessageCircle, Share2, Users, Calendar, Shield, Lightbulb, CreditCard, Gift, Bell, UserPlus, Download, Mail, Send, Search, Loader2, Clock, AlertCircle, Bookmark, CheckCircle2 } from "lucide-react";
+import { format } from "date-fns";
 import logoIcon from "@/assets/images/logo-icon.png";
 import { useConfetti } from "@/components/confetti-celebration";
 import { useAuth } from "@/hooks/use-auth";
@@ -256,13 +257,11 @@ export default function PaymentSuccess() {
                       <span>Get notified about payouts and deadlines</span>
                     </li>
                   </ul>
-                  <Link href="/auth?mode=register">
-                    <Button className="w-full gap-2" data-testid="button-create-account">
+                  <Button className="w-full gap-2" data-testid="button-create-account" asChild><Link href="/auth?mode=register">
                       <UserPlus className="w-4 h-4" />
                       Create Free Account
                       <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 </Card>
               </motion.div>
             )}
@@ -296,7 +295,7 @@ export default function PaymentSuccess() {
               </motion.div>
             )}
 
-            <motion.div 
+            <motion.div
               className="p-4 bg-muted/50 rounded-lg mb-6"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -304,10 +303,41 @@ export default function PaymentSuccess() {
             >
               <p className="text-sm text-muted-foreground">What happens next?</p>
               <p className="font-medium mt-1">
-                Your commissioner has been notified. When the season ends, 
+                Your commissioner has been notified. When the season ends,
                 winners will be paid out automatically.
               </p>
             </motion.div>
+
+            {!authLoading && !isAuthenticated && (
+              <motion.div
+                className="p-4 border border-border rounded-lg mb-6 text-left"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.5 }}
+                data-testid="section-find-payment-later"
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Bookmark className="w-4 h-4 text-primary" />
+                  <p className="text-sm font-medium">Find this payment again</p>
+                </div>
+                <div className="space-y-1.5 mb-3 text-xs text-muted-foreground" data-testid="text-payment-summary">
+                  <div className="flex items-center justify-between gap-2">
+                    <span>League</span>
+                    <span className="font-medium text-foreground truncate">{leagueName}</span>
+                  </div>
+                  {memberName && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span>Member</span>
+                      <span className="font-medium text-foreground truncate">{memberName}</span>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  No account? <strong>Bookmark this page</strong> or keep your email receipt — you can also re-check your status anytime with your email below.
+                </p>
+                {leagueId && <GuestStatusLookup leagueId={leagueId} defaultEmail={forwardEmail} />}
+              </motion.div>
+            )}
 
             {draftDateValid && draftDate && (
               <motion.div
@@ -494,28 +524,22 @@ export default function PaymentSuccess() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.6 }}
             >
-              <Link href="/dashboard">
-                <Button className="w-full gap-2" data-testid="button-go-dashboard">
+              <Button className="w-full gap-2" data-testid="button-go-dashboard" asChild><Link href="/dashboard">
                   <Home className="w-4 h-4" />
                   Go to Dashboard
                   <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
+              </Link></Button>
               
-              <Link href="/wallet">
-                <Button variant="outline" className="w-full gap-2" data-testid="button-view-wallet">
+              <Button variant="outline" className="w-full gap-2" data-testid="button-view-wallet" asChild><Link href="/wallet">
                   <Wallet className="w-4 h-4" />
                   View Wallet
-                </Button>
-              </Link>
+              </Link></Button>
               
               {leagueId && (
-                <Link href={`/league/${leagueId}`}>
-                  <Button variant="ghost" className="w-full gap-2 text-muted-foreground" data-testid="button-view-league">
+                <Button variant="ghost" className="w-full gap-2 text-muted-foreground" data-testid="button-view-league" asChild><Link href={`/league/${leagueId}`}>
                     <Users className="w-4 h-4" />
                     View League
-                  </Button>
-                </Link>
+                </Link></Button>
               )}
             </motion.div>
           </Card>
@@ -544,6 +568,120 @@ export default function PaymentSuccess() {
           </div>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function GuestStatusLookup({ leagueId, defaultEmail }: { leagueId: string; defaultEmail?: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [lookupEmail, setLookupEmail] = useState(defaultEmail || "");
+  const [result, setResult] = useState<{
+    found: boolean;
+    status: "paid" | "pending" | "not_found";
+    memberName?: string;
+    paidAt?: string;
+  } | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleCheck = async () => {
+    if (!lookupEmail) return;
+    setIsChecking(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await fetch(
+        `/api/leagues/${leagueId}/payment-status?email=${encodeURIComponent(lookupEmail)}`
+      );
+      if (!res.ok) throw new Error("Could not check payment status");
+      const data = await res.json();
+      setResult(data);
+    } catch (err: any) {
+      setError(err.message || "Something went wrong");
+    } finally {
+      setIsChecking(false);
+    }
+  };
+
+  if (!isOpen) {
+    return (
+      <button
+        onClick={() => setIsOpen(true)}
+        className="text-xs text-primary hover:underline inline-flex items-center gap-1.5"
+        data-testid="link-guest-status-lookup"
+      >
+        <Search className="w-3.5 h-3.5" />
+        Look up a payment by email
+      </button>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            type="email"
+            placeholder="Enter your email"
+            value={lookupEmail}
+            onChange={(e) => setLookupEmail(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleCheck()}
+            className="pl-9 h-9 text-sm"
+            data-testid="input-guest-status-email"
+          />
+        </div>
+        <Button
+          onClick={handleCheck}
+          disabled={!lookupEmail || isChecking}
+          size="sm"
+          data-testid="button-guest-check-status"
+        >
+          {isChecking ? <Loader2 className="w-4 h-4 animate-spin" /> : "Check"}
+        </Button>
+      </div>
+
+      {error && (
+        <div className="flex items-center gap-2 text-xs text-destructive" data-testid="text-guest-status-error">
+          <AlertCircle className="w-4 h-4" />
+          {error}
+        </div>
+      )}
+
+      {result && (
+        <div
+          className={`p-2.5 rounded-lg text-xs flex items-center gap-2 ${
+            result.status === "paid"
+              ? "bg-green-500/10 text-green-600 dark:text-green-400"
+              : result.status === "pending"
+                ? "bg-yellow-500/10 text-yellow-600 dark:text-yellow-400"
+                : "bg-muted text-muted-foreground"
+          }`}
+          data-testid="guest-status-result"
+        >
+          {result.status === "paid" && (
+            <>
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>
+                {result.memberName ? `${result.memberName} — ` : ""}Payment confirmed
+                {result.paidAt && ` on ${format(new Date(result.paidAt), "MMM d, yyyy")}`}
+              </span>
+            </>
+          )}
+          {result.status === "pending" && (
+            <>
+              <Clock className="w-4 h-4 shrink-0" />
+              <span>{result.memberName ? `${result.memberName} — ` : ""}Payment pending</span>
+            </>
+          )}
+          {result.status === "not_found" && (
+            <>
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>No payment found for this email</span>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

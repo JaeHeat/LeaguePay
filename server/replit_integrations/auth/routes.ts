@@ -1,5 +1,5 @@
 import type { Express } from "express";
-import { authStorage } from "./storage";
+import { authStorage, sanitizeUser } from "./storage";
 
 export function registerAuthRoutes(app: Express): void {
   app.get("/api/auth/user", async (req: any, res) => {
@@ -11,8 +11,7 @@ export function registerAuthRoutes(app: Express): void {
       if (!user) {
         return res.status(401).json({ message: "Unauthorized" });
       }
-      const { passwordHash: _, ...safeUser } = user;
-      res.json(safeUser);
+      res.json(sanitizeUser(user));
     } catch (error) {
       console.error("Error fetching user:", error);
       res.status(500).json({ message: "Failed to fetch user" });

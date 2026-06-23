@@ -1,7 +1,8 @@
 import { eq, and, desc, sql, lt, isNull, or, ne, gte, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { 
-  leagues, members, payments, payouts, leagueSeasons, seasonPayments, commissionerHistory, orphanTeamTransfers, payoutProposals, payoutVotes, auditLog, weeklyWinners, seasonAwards, draftPickTrades, tradeNotifications, walletTransactions, withdrawals, notifications, championshipSplits, splitProposalHistory, squaresGrids, squares, squaresPayouts, playoffSimulations, teamProbabilities, draftLotteries, draftPicks, marketplaceListings, listingClaims, redditPosts, lotteryEvents, lotteryEventTeams, lotteryEventViewers, valuationResults, tradeResults, savedListings, fantasyProfiles, fantasyEntries, dynastyInvestments,
+  leagues, members, payments, payouts, leagueSeasons, seasonPayments, commissionerHistory, orphanTeamTransfers, payoutProposals, payoutVotes, auditLog, weeklyWinners, seasonAwards, draftPickTrades, tradeNotifications, walletTransactions, withdrawals, notifications, championshipSplits, splitProposalHistory, squaresGrids, squares, squaresPayouts, playoffSimulations, teamProbabilities, draftLotteries, draftPicks, marketplaceListings, listingClaims, redditPosts, lotteryEvents, lotteryEventTeams, lotteryEventViewers, valuationResults, tradeResults, savedListings, fantasyProfiles, fantasyEntries, dynastyInvestments, processedWebhookEvents, disputes,
+  type Dispute, type InsertDispute,
   type League, type Member, type Payment, type Payout, type LeagueSeason, type SeasonPayment, type CommissionerHistory, type OrphanTeamTransfer, type PayoutProposal, type PayoutVote, type AuditLog, type WeeklyWinner, type SeasonAward, type DraftPickTrade, type TradeNotification, type WalletTransaction, type Withdrawal, type Notification, type ChampionshipSplit, type SplitProposalHistory, type SquaresGrid, type Square, type SquaresPayout, type PlayoffSimulation, type TeamProbability, type DraftLottery, type DraftPick, type MarketplaceListing, type ListingClaim, type RedditPost, type LotteryEvent, type LotteryEventTeam, type LotteryEventViewer, type ValuationResult, type TradeResult, type SavedListing, type FantasyProfile, type FantasyEntry, type DynastyInvestment,
   type InsertLeague, type InsertMember, type InsertPayment, type InsertPayout, type InsertLeagueSeason, type InsertSeasonPayment, type InsertCommissionerHistory, type InsertOrphanTeamTransfer, type InsertPayoutProposal, type InsertPayoutVote, type InsertAuditLog, type InsertWeeklyWinner, type InsertSeasonAward, type InsertDraftPickTrade, type InsertTradeNotification, type InsertWalletTransaction, type InsertWithdrawal, type InsertNotification, type InsertChampionshipSplit, type InsertSplitProposalHistory, type InsertSquaresGrid, type InsertSquare, type InsertSquaresPayout, type InsertPlayoffSimulation, type InsertTeamProbability, type InsertDraftLottery, type InsertDraftPick, type InsertMarketplaceListing, type InsertListingClaim, type InsertRedditPost, type InsertLotteryEvent, type InsertLotteryEventTeam, type InsertLotteryEventViewer, type InsertValuationResult, type InsertTradeResult, type InsertFantasyProfile, type InsertFantasyEntry, type InsertDynastyInvestment,
   type ListingType, type ListingStatus, type Sport, type Format, type PPRType, type Platform, type PublicLotteryStatus
@@ -89,6 +90,22 @@ export interface IStorage {
 
   getWalletBalance(userId: string): Promise<number>;
   updateWalletBalance(userId: string, amount: number): Promise<number>;
+  /**
+   * Atomically adjust a wallet by a delta (positive = credit, negative = debit).
+   * Performs `wallet_balance = wallet_balance + delta` in a single UPDATE so concurrent
+   * callers cannot lose updates or double-spend. By default debits are rejected if they
+   * would drive the balance negative (returns null and makes no change). Returns the new
+   * balance on success.
+   */
+  adjustWalletBalance(userId: string, delta: number, opts?: { allowNegative?: boolean }): Promise<number | null>;
+  /**
+   * Atomically claim a Stripe event id for processing. Returns true if this call inserted the
+   * row (i.e. the event has not been handled before), false if it was already processed.
+   * Used to make webhook side effects idempotent against Stripe's at-least-once delivery.
+   */
+  markWebhookEventProcessed(eventId: string, type?: string): Promise<boolean>;
+  /** Release a previously claimed Stripe event id (used when handling failed, to allow a retry). */
+  unmarkWebhookEventProcessed(eventId: string): Promise<void>;
   getUserStripeConnectId(userId: string): Promise<string | null>;
   updateUserStripeConnectId(userId: string, connectId: string): Promise<void>;
 
@@ -675,6 +692,79 @@ class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId))
       .returning({ walletBalance: users.walletBalance });
     return updated?.walletBalance ?? 0;
+  }
+
+  async adjustWalletBalance(userId: string, delta: number, opts?: { allowNegative?: boolean }): Promise<number | null> {
+    const allowNegative = opts?.allowNegative ?? false;
+    // Atomic read-modify-write: the new balance is computed inside the UPDATE, and the
+    // non-negative guard is part of the WHERE clause, so two concurrent debits cannot both
+    // pass an "is there enough?" check that was read earlier (no lost-update / double-spend).
+    const [updated] = await db.update(users)
+      .set({
+        walletBalance: sql`${users.walletBalance} + ${delta}`,
+        updatedAt: new Date(),
+      })
+      .where(
+        allowNegative
+          ? eq(users.id, userId)
+          : and(eq(users.id, userId), gte(sql`${users.walletBalance} + ${delta}`, 0)),
+      )
+      .returning({ walletBalance: users.walletBalance });
+    // No row updated → user missing or guard failed (insufficient funds).
+    return updated?.walletBalance ?? null;
+  }
+
+  async markWebhookEventProcessed(eventId: string, type?: string): Promise<boolean> {
+    // INSERT ... ON CONFLICT DO NOTHING: only the first delivery of a given event id inserts a
+    // row (and gets it back via RETURNING); replays conflict on the PK and return nothing.
+    const inserted = await db.insert(processedWebhookEvents)
+      .values({ eventId, type })
+      .onConflictDoNothing()
+      .returning({ eventId: processedWebhookEvents.eventId });
+    return inserted.length > 0;
+  }
+
+  async unmarkWebhookEventProcessed(eventId: string): Promise<void> {
+    await db.delete(processedWebhookEvents).where(eq(processedWebhookEvents.eventId, eventId));
+  }
+
+  async createDispute(data: InsertDispute): Promise<Dispute> {
+    const [created] = await db.insert(disputes).values(data as any).returning();
+    return created;
+  }
+
+  async getDisputeByStripeId(stripeDisputeId: string): Promise<Dispute | undefined> {
+    const [d] = await db.select().from(disputes).where(eq(disputes.stripeDisputeId, stripeDisputeId));
+    return d;
+  }
+
+  async updateDisputeByStripeId(stripeDisputeId: string, data: Partial<Dispute>): Promise<Dispute | undefined> {
+    const [updated] = await db.update(disputes)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(disputes.stripeDisputeId, stripeDisputeId))
+      .returning();
+    return updated;
+  }
+
+  async getAllDisputes(): Promise<Dispute[]> {
+    return db.select().from(disputes).orderBy(desc(disputes.createdAt));
+  }
+
+  // Count of unresolved disputes for a user — used to freeze withdrawals while money is contested.
+  async getOpenDisputeCountByUser(userId: string): Promise<number> {
+    const openStatuses = ["warning_needs_response", "warning_under_review", "needs_response", "under_review"] as any;
+    const rows = await db.select({ id: disputes.id }).from(disputes)
+      .where(and(eq(disputes.userId, userId), inArray(disputes.status, openStatuses)));
+    return rows.length;
+  }
+
+  async getPaymentByIntent(paymentIntentId: string): Promise<Payment | undefined> {
+    const [p] = await db.select().from(payments).where(eq(payments.stripePaymentIntentId, paymentIntentId));
+    return p;
+  }
+
+  async getAdminUsers(): Promise<User[]> {
+    return db.select().from(users).where(eq(users.isAdmin, true));
   }
 
   async getUserStripeConnectId(userId: string): Promise<string | null> {
@@ -1418,6 +1508,21 @@ class DatabaseStorage implements IStorage {
   async getFantasyProfileByUser(userId: string): Promise<FantasyProfile | undefined> {
     const [profile] = await db.select().from(fantasyProfiles).where(eq(fantasyProfiles.userId, userId));
     return profile;
+  }
+
+  async getFantasyProfileById(id: string): Promise<FantasyProfile | undefined> {
+    const [profile] = await db.select().from(fantasyProfiles).where(eq(fantasyProfiles.id, id));
+    return profile;
+  }
+
+  async getFantasyEntryById(id: string): Promise<FantasyEntry | undefined> {
+    const [entry] = await db.select().from(fantasyEntries).where(eq(fantasyEntries.id, id));
+    return entry;
+  }
+
+  async getDynastyInvestmentById(id: string): Promise<DynastyInvestment | undefined> {
+    const [inv] = await db.select().from(dynastyInvestments).where(eq(dynastyInvestments.id, id));
+    return inv;
   }
 
   async createFantasyProfile(data: InsertFantasyProfile): Promise<FantasyProfile> {

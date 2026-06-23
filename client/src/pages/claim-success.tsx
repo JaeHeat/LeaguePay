@@ -141,9 +141,9 @@ export default function ClaimSuccess() {
           <AlertCircle className="w-12 h-12 mx-auto mb-4 text-muted-foreground" />
           <h1 className="text-xl font-semibold mb-2">Claim Not Found</h1>
           <p className="text-muted-foreground mb-4">No claim information available.</p>
-          <Link href="/marketplace">
-            <Button data-testid="button-back-to-marketplace">Browse Marketplace</Button>
-          </Link>
+          <Button data-testid="button-back-to-marketplace" asChild><Link href="/marketplace">
+            Browse Marketplace
+          </Link></Button>
         </main>
       </div>
     );
@@ -560,38 +560,32 @@ export default function ClaimSuccess() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.65 }}
             >
-              <Link href="/dashboard">
-                <Button
+              <Button
                   className="w-full gap-2"
                   data-testid="button-go-dashboard"
-                >
+                 asChild><Link href="/dashboard">
                   <Home className="w-4 h-4" />
                   Go to Dashboard
                   <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
+              </Link></Button>
 
-              <Link href="/dashboard">
-                <Button
+              <Button
                   variant="outline"
                   className="w-full gap-2"
                   data-testid="button-track-claims"
-                >
+                 asChild><Link href="/dashboard">
                   <ListChecks className="w-4 h-4" />
                   Track Your Claim
-                </Button>
-              </Link>
+              </Link></Button>
 
-              <Link href="/marketplace">
-                <Button
+              <Button
                   variant="ghost"
                   className="w-full gap-2 text-muted-foreground"
                   data-testid="button-browse-more"
-                >
+                 asChild><Link href="/marketplace">
                   <Search className="w-4 h-4" />
                   Browse More Listings
-                </Button>
-              </Link>
+              </Link></Button>
             </motion.div>
           </Card>
         </motion.div>

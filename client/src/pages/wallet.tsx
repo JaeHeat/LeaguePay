@@ -31,6 +31,7 @@ interface WalletTransaction {
   description: string | null;
   leagueId: string | null;
   leagueName: string | null;
+  relatedWithdrawalId?: string | null;
   createdAt: string;
 }
 
@@ -119,13 +120,30 @@ export default function WalletPage() {
   });
   const [payoutNextStepsOpen, setPayoutNextStepsOpen] = useState(false);
 
-  const { data: walletData, isLoading: balanceLoading } = useQuery<{ balance: number }>({
+  const { data: walletData, isLoading: balanceLoading, isError: walletError, refetch: refetchWallet } = useQuery<{ balance: number; available?: number; pending?: number; source?: "stripe" | "local" }>({
     queryKey: ["/api/wallet"],
     refetchInterval: 60000,
   });
+  // "stripe" = the balance is a live reflection of what Stripe holds in the user's connected account.
+  const stripeHeld = walletData?.source === "stripe";
+  const pendingDollars = (walletData?.pending ?? 0) / 100;
 
   const { data: transactions, isLoading: transactionsLoading } = useQuery<WalletTransaction[]>({
     queryKey: ["/api/wallet/transactions"],
+  });
+
+  // Real payout records (status, timestamps, ETA, fees) — drives the live Payout Tracker so winners
+  // can watch their cash-out the whole way instead of wondering where their money is.
+  // NB: the endpoint returns { withdrawals, totals } — unwrap to the array.
+  const { data: withdrawalsData } = useQuery<{ withdrawals: any[]; totals?: any }>({
+    queryKey: ["/api/wallet/withdrawals"],
+    refetchInterval: 60000,
+  });
+  const withdrawals = withdrawalsData?.withdrawals;
+
+  // Tax summary (YTD payouts + 1099-K threshold status) for the tax-info card.
+  const { data: taxSummary } = useQuery<any>({
+    queryKey: ["/api/wallet/tax-summary"],
   });
 
   const { data: notifications } = useQuery<Notification[]>({
@@ -403,48 +421,61 @@ export default function WalletPage() {
     }
   };
 
-  const getWithdrawalStatus = (createdAt: string): "processing" | "sent" | "received" => {
-    const created = new Date(createdAt);
-    const now = new Date();
-    const hoursElapsed = (now.getTime() - created.getTime()) / (1000 * 60 * 60);
-    if (hoursElapsed < 24) return "processing";
-    if (hoursElapsed < 72) return "sent";
-    return "received";
+  // Index real withdrawal records by id so transaction rows can show the *actual* payout status
+  // (pending → processing → paid / failed) with real timestamps, not a guess based on elapsed time.
+  const withdrawalsById = useMemo(() => {
+    const map: Record<string, any> = {};
+    (withdrawals || []).forEach((w) => { map[w.id] = w; });
+    return map;
+  }, [withdrawals]);
+
+  // Map a real withdrawal record to a step index on the Requested → Processing → Paid timeline.
+  const payoutStage = (w: any): { index: number; failed: boolean } => {
+    if (w?.status === "failed") return { index: 0, failed: true };
+    if (w?.status === "completed") return { index: 2, failed: false };
+    if (w?.status === "processing") return { index: 1, failed: false };
+    return { index: 0, failed: false }; // pending / requested
   };
 
-  const WithdrawalStatusTracker = ({ createdAt }: { createdAt: string }) => {
-    const status = getWithdrawalStatus(createdAt);
+  const PayoutStatusTracker = ({ withdrawal }: { withdrawal: any }) => {
+    const { index: currentIndex, failed } = payoutStage(withdrawal);
     const steps = [
-      { key: "processing" as const, label: "Processing", icon: Clock },
-      { key: "sent" as const, label: "Sent", icon: Send },
-      { key: "received" as const, label: "Received", icon: CheckCircle2 },
+      { label: "Requested", icon: Clock, at: withdrawal?.createdAt },
+      { label: "Processing", icon: Send, at: withdrawal?.processedAt },
+      { label: "Paid", icon: CheckCircle2, at: withdrawal?.completedAt },
     ];
-    const currentIndex = steps.findIndex(s => s.key === status);
-
+    if (failed) {
+      return (
+        <div className="flex items-center gap-1 mt-1.5 text-destructive" data-testid="withdrawal-status-failed">
+          <AlertTriangle className="w-3 h-3" />
+          <span className="text-[10px] font-medium">
+            Payout failed — funds returned to your wallet{withdrawal?.failureReason ? `: ${withdrawal.failureReason}` : ""}
+          </span>
+        </div>
+      );
+    }
     return (
-      <div className="flex items-center gap-1 mt-1.5" data-testid={`withdrawal-status-${status}`}>
+      <div className="flex items-center gap-1 mt-1.5" data-testid={`withdrawal-status-${withdrawal?.status || "pending"}`}>
         {steps.map((step, i) => {
-          const isCompleted = i < currentIndex;
-          const isCurrent = i === currentIndex;
+          const reached = i <= currentIndex;
           const StepIcon = step.icon;
           return (
-            <div key={step.key} className="flex items-center gap-1">
-              {i > 0 && (
-                <div className={`w-4 h-px ${isCompleted || isCurrent ? "bg-primary" : "bg-muted-foreground/30"}`} />
-              )}
-              <div className="flex items-center gap-0.5">
-                <StepIcon className={`w-3 h-3 ${
-                  isCompleted ? "text-primary" : isCurrent ? "text-primary" : "text-muted-foreground/40"
-                }`} />
-                <span className={`text-[10px] ${
-                  isCompleted ? "text-primary" : isCurrent ? "text-primary font-medium" : "text-muted-foreground/40"
-                }`}>
+            <div key={step.label} className="flex items-center gap-1">
+              {i > 0 && <div className={`w-4 h-px ${i <= currentIndex ? "bg-primary" : "bg-muted-foreground/30"}`} />}
+              <div className="flex items-center gap-0.5" title={step.at ? new Date(step.at).toLocaleString() : undefined}>
+                <StepIcon className={`w-3 h-3 ${reached ? "text-primary" : "text-muted-foreground/40"}`} />
+                <span className={`text-[10px] ${reached ? "text-primary font-medium" : "text-muted-foreground/40"}`}>
                   {step.label}
                 </span>
               </div>
             </div>
           );
         })}
+        {withdrawal?.status !== "completed" && withdrawal?.estimatedArrival && (
+          <span className="text-[10px] text-muted-foreground ml-1">
+            · ETA {new Date(withdrawal.estimatedArrival).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+          </span>
+        )}
       </div>
     );
   };
@@ -479,6 +510,35 @@ export default function WalletPage() {
       <div className="min-h-screen bg-background p-4 md:p-8">
         <div className="max-w-4xl mx-auto">
           <WalletSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (walletError) {
+    return (
+      <div className="min-h-screen bg-background p-4 md:p-8">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <div className="flex items-center gap-4">
+            <Button variant="ghost" size="icon" onClick={() => setLocation("/dashboard")} data-testid="button-back">
+              <ArrowLeft className="w-5 h-5" />
+            </Button>
+            <h1 className="text-2xl font-bold">My Wallet</h1>
+          </div>
+          <Card className="border-destructive/30" data-testid="error-wallet">
+            <CardContent className="flex flex-col items-center justify-center text-center py-16 gap-3">
+              <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center">
+                <AlertTriangle className="w-6 h-6 text-destructive" />
+              </div>
+              <div>
+                <h3 className="font-semibold">Couldn't load your wallet</h3>
+                <p className="text-sm text-muted-foreground mt-1">Something went wrong while loading your balance. Please try again.</p>
+              </div>
+              <Button variant="outline" size="sm" onClick={() => refetchWallet()} data-testid="button-retry-wallet">
+                Try again
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     );
@@ -544,7 +604,7 @@ export default function WalletPage() {
       <div className="max-w-4xl mx-auto space-y-6">
         <Breadcrumbs items={[{ label: "My Wallet" }]} />
 
-        {shouldShowReminder && (
+        {shouldShowReminder && !stripeHeld && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -658,6 +718,41 @@ export default function WalletPage() {
             </PopoverContent>
           </Popover>
         </motion.div>
+
+        {taxSummary && (
+          <Card data-testid="card-tax-summary">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Shield className="w-4 h-4" /> Tax & 1099-K · {taxSummary.year}
+              </CardTitle>
+              <CardDescription>Gross payouts this year and your tax-reporting status.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3 rounded-lg bg-muted/40">
+                  <p className="text-xs text-muted-foreground">Gross paid out ({taxSummary.year})</p>
+                  <p className="text-lg font-bold">${(taxSummary.grossCents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+                  <p className="text-xs text-muted-foreground">{taxSummary.txnCount} payout{taxSummary.txnCount === 1 ? "" : "s"}</p>
+                </div>
+                <div className="p-3 rounded-lg bg-muted/40">
+                  <p className="text-xs text-muted-foreground">1099-K status</p>
+                  <p className={`text-sm font-semibold ${taxSummary.federalThresholdMet ? "text-amber-600" : "text-muted-foreground"}`}>
+                    {taxSummary.federalThresholdMet
+                      ? "Federal threshold met"
+                      : taxSummary.stateThresholdMet
+                        ? "Below federal, may meet state"
+                        : "Below reporting thresholds"}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">Federal: &gt;${taxSummary.thresholds.federalDollars.toLocaleString()} &amp; &gt;{taxSummary.thresholds.federalTxns} txns</p>
+                </div>
+              </div>
+              <div className={`flex items-start gap-2 p-3 rounded-lg text-xs ${taxSummary.w9OnFile ? "bg-muted/50" : "border border-amber-500/30 bg-amber-500/5"}`}>
+                {taxSummary.w9OnFile ? <Shield className="w-3.5 h-3.5 mt-0.5 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />}
+                <span>{taxSummary.note}</span>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -1138,26 +1233,58 @@ export default function WalletPage() {
                   <Wallet className="w-5 h-5" />
                   Balance
                 </CardTitle>
-                <CardDescription>Available funds in your wallet</CardDescription>
+                <CardDescription>{stripeHeld ? "Held securely by Stripe in your connected account" : "Available funds in your wallet"}</CardDescription>
               </CardHeader>
               <CardContent>
-                <motion.div 
-                  className="text-4xl font-bold text-primary" 
+                <motion.div
+                  className="text-4xl font-bold text-primary"
                   data-testid="text-wallet-balance"
                   initial={{ scale: 0.9 }}
                   animate={{ scale: 1 }}
                   transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
                 >
                   ${balanceDollars.toFixed(2)}
+                  {stripeHeld && <span className="text-sm font-normal text-muted-foreground ml-2">available</span>}
                 </motion.div>
+              {stripeHeld && pendingDollars > 0 && (
+                <p className="text-xs text-muted-foreground mt-1">+ ${pendingDollars.toFixed(2)} pending (clearing with Stripe)</p>
+              )}
               <p className="text-sm text-muted-foreground mt-2">
-                Use your wallet balance for league buy-ins or withdraw to your bank
+                {stripeHeld
+                  ? "Your winnings are held by Stripe and paid out to your bank — LeaguePay never holds your money."
+                  : "Use your wallet balance for league buy-ins or withdraw to your bank"}
               </p>
               {balance === 0 && (
                 <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1.5">
                   <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                  Your balance grows from league winnings, refunds, and manual deposits. Buy-ins paid from your wallet have no platform fee.
+                  {stripeHeld
+                    ? "Your balance grows when you win — payouts settle into your Stripe account, then withdraw to your bank."
+                    : "Your balance grows from league winnings, refunds, and manual deposits. Buy-ins paid from your wallet have no platform fee."}
                 </p>
+              )}
+              {(withdrawals || []).filter((w) => w.status === "pending" || w.status === "processing").length > 0 && (
+                <div className="mt-4 p-3 rounded-md bg-primary/5 border border-primary/20" data-testid="section-active-payouts">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Zap className="w-4 h-4 text-primary" />
+                    <span className="text-sm font-medium">Payouts in progress</span>
+                  </div>
+                  <div className="space-y-2">
+                    {(withdrawals || [])
+                      .filter((w) => w.status === "pending" || w.status === "processing")
+                      .slice(0, 3)
+                      .map((w) => (
+                        <div key={w.id} data-testid={`active-payout-${w.id}`}>
+                          <div className="flex items-center justify-between text-sm">
+                            <span>${(w.netAmount / 100).toFixed(2)} {w.payoutType === "instant" ? "instant" : "to bank"}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {w.estimatedArrival ? `ETA ${new Date(w.estimatedArrival).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""}
+                            </span>
+                          </div>
+                          <PayoutStatusTracker withdrawal={w} />
+                        </div>
+                      ))}
+                  </div>
+                </div>
               )}
               <div className="mt-4 p-3 rounded-md bg-muted/50 border border-border" data-testid="section-withdrawal-fees">
                 <div className="flex items-center gap-2 mb-2">
@@ -1179,6 +1306,7 @@ export default function WalletPage() {
                 </div>
               </div>
               <div className="mt-4 flex gap-2">
+                {!stripeHeld && (
                 <Dialog open={depositDialogOpen} onOpenChange={(open) => {
                   setDepositDialogOpen(open);
                   if (!open) {
@@ -1199,7 +1327,7 @@ export default function WalletPage() {
                     <DialogHeader>
                       <DialogTitle>Add Funds to Wallet</DialogTitle>
                       <DialogDescription>
-                        Deposit funds via card to use for league buy-ins and side bets
+                        Deposit funds via card to use for league buy-ins
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
@@ -1271,6 +1399,7 @@ export default function WalletPage() {
                     </DialogFooter>
                   </DialogContent>
                 </Dialog>
+                )}
                 <Dialog open={withdrawDialogOpen} onOpenChange={(open) => {
                   setWithdrawDialogOpen(open);
                   if (!open) {
@@ -1657,8 +1786,8 @@ export default function WalletPage() {
                         <p className="text-xs text-muted-foreground">
                           {new Date(tx.createdAt).toLocaleDateString()} at {new Date(tx.createdAt).toLocaleTimeString()}
                         </p>
-                        {tx.type === "withdrawal" && (
-                          <WithdrawalStatusTracker createdAt={tx.createdAt} />
+                        {tx.type === "withdrawal" && tx.relatedWithdrawalId && withdrawalsById[tx.relatedWithdrawalId] && (
+                          <PayoutStatusTracker withdrawal={withdrawalsById[tx.relatedWithdrawalId]} />
                         )}
                       </div>
                     </div>

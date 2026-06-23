@@ -677,16 +677,14 @@ export default function DynastyPortfolio() {
                               >
                                 <Star className={`w-4 h-4 ${isWatched(result.name) ? "fill-yellow-500 text-yellow-500" : ""}`} />
                               </Button>
-                              <Link href={`/trade-calculator?player=${encodeURIComponent(result.name)}`}>
-                                <Button
+                              <Button
                                   size="icon"
                                   variant="ghost"
                                   data-testid={`button-trade-search-${result.name}`}
                                   onClick={(e) => e.stopPropagation()}
-                                >
+                                 asChild><Link href={`/trade-calculator?player=${encodeURIComponent(result.name)}`}>
                                   <ArrowRightLeft className="w-4 h-4" />
-                                </Button>
-                              </Link>
+                              </Link></Button>
                             </div>
                           </li>
                         ))}
@@ -752,15 +750,13 @@ export default function DynastyPortfolio() {
                                   <p className="text-xs text-muted-foreground" data-testid={`text-watchlist-notfound-${item.playerName}`}>Not found</p>
                                 )}
                               </div>
-                              <Link href={`/trade-calculator?player=${encodeURIComponent(item.playerName)}`}>
-                                <Button
+                              <Button
                                   size="icon"
                                   variant="ghost"
                                   data-testid={`button-watchlist-trade-${item.playerName}`}
-                                >
+                                 asChild><Link href={`/trade-calculator?player=${encodeURIComponent(item.playerName)}`}>
                                   <ArrowRightLeft className="w-4 h-4" />
-                                </Button>
-                              </Link>
+                              </Link></Button>
                               <Button
                                 size="icon"
                                 variant="ghost"
@@ -1129,26 +1125,22 @@ export default function DynastyPortfolio() {
 
                           {!compareMode && (
                             <div className="flex items-center gap-2 px-4 pb-3" onClick={(e) => e.stopPropagation()}>
-                              <Link href={`/power-rankings/${league.leagueId}`}>
-                                <Button
+                              <Button
                                   variant="outline"
                                   size="sm"
                                   data-testid={`link-view-rankings-${league.leagueId}`}
-                                >
+                                 asChild><Link href={`/power-rankings/${league.leagueId}`}>
                                   <BarChart3 className="w-4 h-4 mr-2" />
                                   View Rankings
-                                </Button>
-                              </Link>
-                              <Link href="/trade-calculator">
-                                <Button
+                              </Link></Button>
+                              <Button
                                   variant="outline"
                                   size="sm"
                                   data-testid={`link-trade-calculator-${league.leagueId}`}
-                                >
+                                 asChild><Link href="/trade-calculator">
                                   <Calculator className="w-4 h-4 mr-2" />
                                   Trade Calculator
-                                </Button>
-                              </Link>
+                              </Link></Button>
                             </div>
                           )}
 
@@ -1212,15 +1204,13 @@ export default function DynastyPortfolio() {
                                           >
                                             <Star className={`w-4 h-4 ${isWatched(player.name) ? "fill-yellow-500 text-yellow-500" : ""}`} />
                                           </Button>
-                                          <Link href={`/trade-calculator?player=${encodeURIComponent(player.name)}`}>
-                                            <Button
+                                          <Button
                                               size="icon"
                                               variant="ghost"
                                               data-testid={`button-trade-player-${player.name}`}
-                                            >
+                                             asChild><Link href={`/trade-calculator?player=${encodeURIComponent(player.name)}`}>
                                               <ArrowRightLeft className="w-4 h-4" />
-                                            </Button>
-                                          </Link>
+                                          </Link></Button>
                                         </div>
                                       </div>
                                     ))
@@ -1245,16 +1235,12 @@ export default function DynastyPortfolio() {
                               )}
 
                               <div className="flex gap-2 flex-wrap">
-                                <Link href={`/valuation?user=${encodeURIComponent(portfolio.user.username)}&league=${league.leagueId}`}>
-                                  <Button variant="outline" size="sm" data-testid={`button-view-valuation-${league.leagueId}`}>
+                                <Button variant="outline" size="sm" data-testid={`button-view-valuation-${league.leagueId}`} asChild><Link href={`/valuation?user=${encodeURIComponent(portfolio.user.username)}&league=${league.leagueId}`}>
                                     View Full Valuation
-                                  </Button>
-                                </Link>
-                                <Link href={`/power-rankings/${league.leagueId}`}>
-                                  <Button variant="outline" size="sm" data-testid={`button-view-power-${league.leagueId}`}>
+                                </Link></Button>
+                                <Button variant="outline" size="sm" data-testid={`button-view-power-${league.leagueId}`} asChild><Link href={`/power-rankings/${league.leagueId}`}>
                                     Power Rankings
-                                  </Button>
-                                </Link>
+                                </Link></Button>
                               </div>
                             </div>
                           )}

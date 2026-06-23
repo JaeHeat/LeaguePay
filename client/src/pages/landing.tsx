@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -172,17 +173,17 @@ const platformPillars = [
   {
     icon: DollarSign,
     title: "Payments & Payouts",
-    description: "Collect dues, track payments, pay winners instantly"
+    description: "Collect dues, track payments, pay winners fast"
   },
   {
     icon: Dice5,
-    title: "Side Bets & Pools",
-    description: "Weekly challenges, squares, survivor, draft lottery"
+    title: "Super Bowl Squares",
+    description: "Run a squares pool with live scoring and auto-payout"
   },
   {
-    icon: Bot,
-    title: "AI Recaps",
-    description: "Jarvis roasts your league every week"
+    icon: BarChart3,
+    title: "Profit Tracker",
+    description: "Track your lifetime dues & winnings — free, no signup"
   },
   {
     icon: Store,
@@ -207,29 +208,15 @@ const featureDeepDives = [
   },
   {
     id: "sidebets",
-    headline: "Side Bets. Squares. Survivor. Built In.",
-    subheadline: "Add excitement without the spreadsheet headaches.",
+    headline: "Super Bowl Squares, Built In.",
+    subheadline: "Run a squares pool for your league with none of the spreadsheet headaches.",
     bullets: [
-      { icon: Target, text: "Weekly high score challenges" },
-      { icon: Trophy, text: "Super Bowl Squares (live scoring, auto-payout)" },
-      { icon: Users, text: "Survivor pools with multi-entry" },
-      { icon: TrendingUp, text: "March Madness brackets" },
-      { icon: Dice5, text: "Animated draft lottery" }
+      { icon: Trophy, text: "Live scoring straight from the game" },
+      { icon: Zap, text: "Automatic payouts each quarter" },
+      { icon: Dice5, text: "Random number assignment, no disputes" },
+      { icon: ShieldCheck, text: "Funds held and paid out through Stripe" }
     ],
     visual: "sidebets"
-  },
-  {
-    id: "ai",
-    headline: "Meet Jarvis. Your League's AI Roast Master.",
-    subheadline: "Every Tuesday, Jarvis writes a recap that roasts the losers, celebrates the winners, and tracks every storyline.",
-    bullets: [
-      { icon: Bot, text: "Personalized weekly recaps" },
-      { icon: Zap, text: "Savage roasts (opt-out available)" },
-      { icon: BarChart3, text: "Live playoff probability" },
-      { icon: TrendingUp, text: "Streaks, records, rivalries" },
-      { icon: Share2, text: "Shareable to group chat" }
-    ],
-    visual: "ai"
   },
   {
     id: "marketplace",
@@ -253,16 +240,14 @@ const comparisonFeatures = [
   { feature: "Automatic payouts", leagueSafe: false, leaguePay: true },
   { feature: "Marketplace (buy/sell teams)", leagueSafe: false, leaguePay: true },
   { feature: "Sleeper sync", leagueSafe: false, leaguePay: true },
-  { feature: "Side bets & squares", leagueSafe: false, leaguePay: true },
-  { feature: "AI weekly recaps", leagueSafe: false, leaguePay: true },
-  { feature: "Playoff probability", leagueSafe: false, leaguePay: true },
-  { feature: "Draft lottery", leagueSafe: false, leaguePay: true }
+  { feature: "Super Bowl Squares (live scoring, auto-payout)", leagueSafe: false, leaguePay: true },
+  { feature: "Free public profit tracker", leagueSafe: false, leaguePay: true }
 ];
 
 const faqItems = [
   {
     question: "How does LeaguePay make money?",
-    answer: "We charge a small fee only when money moves — 3.99% on league dues and 5% on side bet pools. No subscriptions, no monthly fees, no hidden charges. If your league doesn't use us, you pay nothing."
+    answer: "We charge a small fee only when money moves — 3.99% on league dues. No subscriptions, no monthly fees, no hidden charges. If your league doesn't use us, you pay nothing."
   },
   {
     question: "Is my money safe?",
@@ -274,7 +259,7 @@ const faqItems = [
   },
   {
     question: "How do I migrate from LeagueSafe or another service?",
-    answer: "We recommend keeping your existing funds in your old service for the current season. Import your league to LeaguePay, collect next year's dues here, and use our side bets and marketplace features right away."
+    answer: "We recommend keeping your existing funds in your old service for the current season. Import your league to LeaguePay, collect next year's dues here, and use our squares and marketplace features right away."
   },
   {
     question: "How do instant payouts work?",
@@ -340,12 +325,10 @@ function FaqSection() {
 const pricingFeatures = [
   "Unlimited leagues",
   "Sleeper integration",
-  "Side bets & pools",
-  "AI weekly recaps",
-  "Playoff probability",
-  "Draft lottery",
+  "Super Bowl Squares",
+  "Free profit tracker",
   "Marketplace access",
-  "Instant payouts"
+  "Fast payouts"
 ];
 
 function WaitlistForm() {
@@ -406,19 +389,17 @@ export default function Landing() {
               <a href="#comparison" className="text-muted-foreground hover:text-foreground transition-colors text-sm" data-testid="link-comparison">Compare</a>
               <a href="#pricing" className="text-muted-foreground hover:text-foreground transition-colors text-sm" data-testid="link-pricing">Pricing</a>
               <div className="h-4 w-px bg-border" />
-              <a href="/valuation" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-valuation">Valuation</a>
-              <a href="/trade-calculator" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-trade-calculator">Trade Calc</a>
-              <a href="/year-in-review" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-profit-tracker">Profit Tracker</a>
-              <a href="/marketplace" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-marketplace">Marketplace</a>
+              <Link href="/year-in-review" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-profit-tracker">Profit Tracker</Link>
+              <Link href="/marketplace" className="text-muted-foreground hover:text-foreground transition-colors text-sm font-medium" data-testid="link-marketplace">Marketplace</Link>
             </div>
             <div className="flex items-center gap-3">
               <ThemeToggle />
-              <a href="/auth?returnUrl=%2Fdashboard">
-                <Button variant="ghost" data-testid="button-sign-in">Sign In</Button>
-              </a>
-              <a href="/auth?mode=register&returnUrl=%2Fdashboard">
-                <Button data-testid="button-get-started">Get Started</Button>
-              </a>
+              <Button variant="ghost" data-testid="button-sign-in" asChild>
+                <Link href="/auth?returnUrl=%2Fdashboard">Sign In</Link>
+              </Button>
+              <Button data-testid="button-get-started" asChild>
+                <Link href="/auth?mode=register&returnUrl=%2Fdashboard">Get Started</Link>
+              </Button>
             </div>
           </div>
         </div>
@@ -427,22 +408,14 @@ export default function Landing() {
       {/* Mobile Tools Bar */}
       <div className="fixed top-16 left-0 right-0 z-40 md:hidden glass border-b">
         <div className="flex items-center justify-around px-2 py-2">
-          <a href="/valuation" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-valuation">
-            <BarChart3 className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-medium">Valuation</span>
-          </a>
-          <a href="/trade-calculator" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-trade-calculator">
-            <Shuffle className="w-4 h-4 text-muted-foreground" />
-            <span className="text-xs font-medium">Trade Calc</span>
-          </a>
-          <a href="/year-in-review" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-profit-tracker">
+          <Link href="/year-in-review" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-profit-tracker">
             <TrendingUp className="w-4 h-4 text-primary" />
             <span className="text-xs font-medium text-primary">Profit Tracker</span>
-          </a>
-          <a href="/marketplace" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-marketplace">
+          </Link>
+          <Link href="/marketplace" className="flex flex-col items-center gap-1 px-3 py-1.5 rounded-md hover-elevate" data-testid="mobile-link-marketplace">
             <Store className="w-4 h-4 text-muted-foreground" />
             <span className="text-xs font-medium">Marketplace</span>
-          </a>
+          </Link>
         </div>
       </div>
 
@@ -480,12 +453,12 @@ export default function Landing() {
                 </span>
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-                <a href="/auth?mode=register&returnUrl=%2Fdashboard">
-                  <Button size="lg" className="gap-2" data-testid="button-hero-get-started">
+                <Button size="lg" className="gap-2" data-testid="button-hero-get-started" asChild>
+                  <Link href="/auth?mode=register&returnUrl=%2Fdashboard">
                     Get Started Free
                     <ArrowRight className="w-4 h-4" />
-                  </Button>
-                </a>
+                  </Link>
+                </Button>
                 <a href="#features">
                   <Button size="lg" variant="outline" data-testid="button-hero-see-features">
                     See Features
@@ -516,18 +489,18 @@ export default function Landing() {
               <div className="mt-10 pt-8 border-t border-border/50">
                 <p className="text-sm text-muted-foreground text-center mb-4">Try our free tools - no sign-up required</p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <a href="/marketplace">
-                    <Button variant="outline" size="sm" data-testid="button-hero-marketplace">
+                  <Button variant="outline" size="sm" data-testid="button-hero-marketplace" asChild>
+                    <Link href="/marketplace">
                       <Store className="w-4 h-4 mr-2" />
                       Browse Marketplace
-                    </Button>
-                  </a>
-                  <a href="/year-in-review">
-                    <Button variant="outline" size="sm" data-testid="button-hero-tracker" className="border-primary/40 text-primary hover:bg-primary/10">
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" data-testid="button-hero-tracker" className="border-primary/40 text-primary hover:bg-primary/10" asChild>
+                    <Link href="/year-in-review">
                       <TrendingUp className="w-4 h-4 mr-2" />
                       Profit Tracker
-                    </Button>
-                  </a>
+                    </Link>
+                  </Button>
                 </div>
               </div>
             </div>
@@ -541,23 +514,23 @@ export default function Landing() {
                 <Card className="p-3 bg-card/90 backdrop-blur border-primary/20">
                   <div className="flex items-center gap-2">
                     <Dice5 className="w-5 h-5 text-primary" />
-                    <span className="text-sm font-medium">Side Bets</span>
+                    <span className="text-sm font-medium">Squares</span>
                   </div>
                 </Card>
               </div>
               <div className="hidden lg:block absolute -left-4 top-1/2 z-20">
                 <Card className="p-3 bg-card/90 backdrop-blur border-primary/20">
                   <div className="flex items-center gap-2">
-                    <Bot className="w-5 h-5 text-primary" />
-                    <span className="text-sm font-medium">AI Recaps</span>
+                    <BarChart3 className="w-5 h-5 text-primary" />
+                    <span className="text-sm font-medium">Profit Tracker</span>
                   </div>
                 </Card>
               </div>
               <div className="hidden lg:block absolute -right-4 top-1/4 z-20">
                 <Card className="p-3 bg-card/90 backdrop-blur border-primary/20">
                   <div className="flex items-center gap-2">
-                    <BarChart3 className="w-5 h-5 text-primary" />
-                    <span className="text-sm font-medium">Playoff Odds</span>
+                    <Store className="w-5 h-5 text-primary" />
+                    <span className="text-sm font-medium">Marketplace</span>
                   </div>
                 </Card>
               </div>
@@ -667,12 +640,12 @@ export default function Landing() {
               ))}
             </div>
             <div className="mt-12 text-center">
-              <a href="/auth?mode=register">
-                <Button size="lg" className="gap-2" data-testid="button-how-it-works-cta">
+              <Button size="lg" className="gap-2" data-testid="button-how-it-works-cta" asChild>
+                <Link href="/auth?mode=register">
                   Get Started Free
                   <ArrowRight className="w-4 h-4" />
-                </Button>
-              </a>
+                </Link>
+              </Button>
             </div>
           </div>
         </section>
@@ -867,12 +840,12 @@ export default function Landing() {
                       </li>
                     ))}
                   </ul>
-                  <a href="/year-in-review">
-                    <Button size="lg" className="gap-2 mt-2" data-testid="button-try-tracker">
+                  <Button size="lg" className="gap-2 mt-2" data-testid="button-try-tracker" asChild>
+                    <Link href="/year-in-review">
                       <TrendingUp className="w-5 h-5" />
                       Try the Profit Tracker — It's Free
-                    </Button>
-                  </a>
+                    </Link>
+                  </Button>
                 </div>
                 {/* Right — card mockup */}
                 <div className="bg-gradient-to-br from-[#0d1117] to-[#0f1f14] p-10 flex items-center justify-center">
@@ -906,52 +879,47 @@ export default function Landing() {
           </div>
         </section>
 
-        {/* Testimonials */}
-        <section className="py-20 bg-muted/30" data-testid="section-testimonials">
+        {/* Trust pillars — concrete mechanics, not invented testimonials */}
+        <section className="py-20 bg-muted/30" data-testid="section-trust">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center mb-16">
               <h2 className="text-3xl sm:text-4xl font-bold mb-4">
-                Commissioners Love LeaguePay
+                Built So Nobody Worries About the Money
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                Real feedback from commissioners who made the switch.
+                The safest place to hold the pot — and the fastest place to get paid.
               </p>
             </div>
 
             <div className="grid md:grid-cols-3 gap-6">
               {[
                 {
-                  quote: "LeaguePay eliminated the headache of chasing down league dues. Everyone pays before draft day now.",
-                  name: "Mike R.",
-                  context: "12-team dynasty commissioner",
+                  icon: ShieldCheck,
+                  title: "Funds locked & auditable",
+                  body: "Set a lock date and dues are sealed for the season. Every dollar in and out is on a member-visible ledger — no “balance debited, no receipt” mysteries.",
                 },
                 {
-                  quote: "The marketplace helped me fill two orphan spots in 48 hours. The old way took weeks of posting on Reddit.",
-                  name: "Sarah K.",
-                  context: "16-team league founder",
+                  icon: Zap,
+                  title: "Fast, transparent payouts",
+                  body: "Winners cash out to bank or debit and watch a live status tracker the whole way — not a weeks-long wait with a $5 fee and no updates.",
                 },
                 {
-                  quote: "Being able to lock funds and automate payouts gives my leaguemates total confidence their money is safe.",
-                  name: "James T.",
-                  context: "3-league commissioner",
+                  icon: ShieldCheck,
+                  title: "Approve-to-pay, by vote",
+                  body: "Payouts can require a member vote before a cent moves, so the pot can’t quietly walk out the door. Commissioner reputation is scored on real payment history.",
                 },
-              ].map((testimonial, i) => (
-                <Card key={i} className="p-6" data-testid={`card-testimonial-${i}`}>
-                  <div className="flex gap-1 mb-4">
-                    {Array.from({ length: 5 }).map((_, j) => (
-                      <Star key={j} className="w-4 h-4 text-primary fill-primary" />
-                    ))}
-                  </div>
-                  <Quote className="w-6 h-6 text-muted-foreground/40 mb-2" />
-                  <p className="text-foreground mb-6 leading-relaxed">
-                    {testimonial.quote}
-                  </p>
-                  <div className="border-t pt-4">
-                    <p className="font-semibold" data-testid={`text-testimonial-name-${i}`}>{testimonial.name}</p>
-                    <p className="text-sm text-muted-foreground">{testimonial.context}</p>
-                  </div>
-                </Card>
-              ))}
+              ].map((pillar, i) => {
+                const Icon = pillar.icon;
+                return (
+                  <Card key={i} className="p-6" data-testid={`card-trust-${i}`}>
+                    <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
+                      <Icon className="w-6 h-6 text-primary" />
+                    </div>
+                    <h3 className="font-semibold text-lg mb-2">{pillar.title}</h3>
+                    <p className="text-muted-foreground leading-relaxed">{pillar.body}</p>
+                  </Card>
+                );
+              })}
             </div>
           </div>
         </section>
@@ -1071,11 +1039,11 @@ export default function Landing() {
                   </ul>
                 </div>
                 
-                <a href="/auth?mode=register&returnUrl=%2Fdashboard" className="block">
-                  <Button className="w-full" size="lg" data-testid="button-pricing-get-started">
+                <Button className="w-full" size="lg" data-testid="button-pricing-get-started" asChild>
+                  <Link href="/auth?mode=register&returnUrl=%2Fdashboard" className="block">
                     Get Started Free
-                  </Button>
-                </a>
+                  </Link>
+                </Button>
 
                 <p className="text-center text-sm text-muted-foreground mt-4">
                   Example: $100 buy-in league<br />
@@ -1110,12 +1078,12 @@ export default function Landing() {
               Join commissioners who've upgraded from spreadsheets and Venmo requests.
             </p>
             
-            <a href="/auth?mode=register&returnUrl=%2Fdashboard">
-              <Button size="lg" className="gap-2" data-testid="button-final-cta">
+            <Button size="lg" className="gap-2" data-testid="button-final-cta" asChild>
+              <Link href="/auth?mode=register&returnUrl=%2Fdashboard">
                 Get Started Free
                 <ArrowRight className="w-4 h-4" />
-              </Button>
-            </a>
+              </Link>
+            </Button>
             
             <div className="flex flex-wrap items-center justify-center gap-6 mt-8 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
@@ -1196,7 +1164,7 @@ export default function Landing() {
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><a href="#features" className="hover:text-foreground transition-colors">Features</a></li>
                 <li><a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a></li>
-                <li><a href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</a></li>
+                <li><Link href="/marketplace" className="hover:text-foreground transition-colors">Marketplace</Link></li>
               </ul>
             </div>
             
@@ -1204,16 +1172,16 @@ export default function Landing() {
               <h4 className="font-semibold mb-4">Resources</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
                 <li><a href="#faq" className="hover:text-foreground transition-colors">FAQ</a></li>
-                <li><a href="/support" className="hover:text-foreground transition-colors">Help Center</a></li>
-                <li><a href="/support" className="hover:text-foreground transition-colors">Contact</a></li>
+                <li><Link href="/support" className="hover:text-foreground transition-colors">Help Center</Link></li>
+                <li><Link href="/support" className="hover:text-foreground transition-colors">Contact</Link></li>
               </ul>
             </div>
             
             <div>
               <h4 className="font-semibold mb-4">Legal</h4>
               <ul className="space-y-2 text-sm text-muted-foreground">
-                <li><a href="/terms" className="hover:text-foreground transition-colors">Terms of Service</a></li>
-                <li><a href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</a></li>
+                <li><Link href="/terms" className="hover:text-foreground transition-colors">Terms of Service</Link></li>
+                <li><Link href="/privacy" className="hover:text-foreground transition-colors">Privacy Policy</Link></li>
               </ul>
             </div>
           </div>
