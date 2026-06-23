@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Check, UserPlus, Home, ExternalLink, Copy, Clock, LayoutDashboard, Trophy, Printer, Mail } from "lucide-react";
+import { Check, UserPlus, Home, ExternalLink, Copy, Clock, LayoutDashboard, Trophy, Printer, Mail, Bookmark } from "lucide-react";
 import logoIcon from "@/assets/images/logo-icon.png";
 import { useConfetti } from "@/components/confetti-celebration";
 import { useToast } from "@/hooks/use-toast";
@@ -206,7 +206,7 @@ export default function PendingSuccess() {
               </motion.div>
             )}
 
-            <motion.div 
+            <motion.div
               className="p-4 bg-muted/50 rounded-lg mb-6"
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -217,6 +217,19 @@ export default function PendingSuccess() {
                 Contact your league commissioner - they can add you directly
               </p>
             </motion.div>
+
+            <motion.div
+              className="flex items-start gap-2 p-3 mb-6 rounded-lg border border-border text-left"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.62 }}
+              data-testid="hint-bookmark-pending"
+            >
+              <Bookmark className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <p className="text-xs text-muted-foreground">
+                <strong className="text-foreground">Bookmark this page</strong> or print your receipt so you can find your reservation again. Your confirmation was also emailed to you.
+              </p>
+            </motion.div>
             
             <motion.div 
               className="flex flex-col gap-3"
@@ -224,26 +237,20 @@ export default function PendingSuccess() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.65 }}
             >
-              <Link href="/dashboard">
-                <Button className="w-full gap-2" data-testid="button-go-dashboard">
+              <Button className="w-full gap-2" data-testid="button-go-dashboard" asChild><Link href="/dashboard">
                   <LayoutDashboard className="w-4 h-4" />
                   Go to Dashboard
-                </Button>
-              </Link>
+              </Link></Button>
               {leagueId && (
-                <Link href={`/leagues/${leagueId}`}>
-                  <Button variant="outline" className="w-full gap-2" data-testid="button-view-league">
+                <Button variant="outline" className="w-full gap-2" data-testid="button-view-league" asChild><Link href={`/leagues/${leagueId}`}>
                     <Trophy className="w-4 h-4" />
                     View League
-                  </Button>
-                </Link>
+                </Link></Button>
               )}
-              <Link href="/">
-                <Button variant="outline" className="w-full gap-2" data-testid="button-go-home">
+              <Button variant="outline" className="w-full gap-2" data-testid="button-go-home" asChild><Link href="/">
                   <Home className="w-4 h-4" />
                   Go to Home
-                </Button>
-              </Link>
+              </Link></Button>
               <div className="grid grid-cols-2 gap-3">
                 <Button
                   variant="ghost"

@@ -155,27 +155,23 @@ export function MyDuesWidget({ userId, formatWithConversion }: MyDuesWidgetProps
                       : "1 year"}
                   </p>
                 </div>
-                <Link 
+                <Button className="gap-2" data-testid={`button-pay-${league.id}`} asChild><Link 
                   href={`/pay/${league.id}${league.currentMember ? `?member=${league.currentMember.id}` : ""}`}
                   data-testid={`link-pay-${league.id}`}
                 >
-                  <Button className="gap-2" data-testid={`button-pay-${league.id}`}>
                     <CreditCard className="w-4 h-4" />
                     Pay Now
-                  </Button>
-                </Link>
+                </Link></Button>
               </div>
             </div>
           );
         })}
 
         {unpaidLeagues.length > 3 && (
-          <Link href="/wallet" data-testid="link-view-all-dues">
-            <Button variant="outline" className="w-full gap-2" data-testid="button-view-all-dues">
+          <Button variant="outline" className="w-full gap-2" data-testid="button-view-all-dues" asChild><Link href="/wallet" data-testid="link-view-all-dues">
               View All Dues
               <ArrowRight className="w-4 h-4" />
-            </Button>
-          </Link>
+          </Link></Button>
         )}
       </CardContent>
     </Card>

@@ -236,7 +236,7 @@ export default function MarketplacePage() {
     return params.toString();
   };
 
-  const { data, isLoading } = useQuery<MarketplaceResponse>({
+  const { data, isLoading, isError, refetch } = useQuery<MarketplaceResponse>({
     queryKey: ["/api/marketplace", activeTab, filters, debouncedSearch, displayLimit],
     queryFn: async () => {
       const res = await fetch(`/api/marketplace?${buildQueryString()}`);
@@ -535,6 +535,21 @@ export default function MarketplacePage() {
             </Card>
           ))}
         </div>
+      ) : isError ? (
+        <Card className="border-destructive/30" data-testid="error-marketplace">
+          <CardContent className="flex flex-col items-center justify-center text-center py-16 gap-3">
+            <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center">
+              <AlertTriangle className="w-6 h-6 text-destructive" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Couldn't load listings</h3>
+              <p className="text-sm text-muted-foreground mt-1">Something went wrong while loading the marketplace. Please try again.</p>
+            </div>
+            <Button variant="outline" size="sm" onClick={() => refetch()} data-testid="button-retry-marketplace">
+              Try again
+            </Button>
+          </CardContent>
+        </Card>
       ) : data?.listings.length === 0 ? (
         (() => {
           const isPlaceholder = (v: string) => !v || v === "all" || v === "any";
@@ -577,28 +592,22 @@ export default function MarketplacePage() {
                       Clear All Filters
                     </Button>
                     {user && (
-                      <Link href="/dashboard">
-                        <Button variant="outline" className="gap-2" data-testid="button-list-league-no-results">
+                      <Button variant="outline" className="gap-2" data-testid="button-list-league-no-results" asChild><Link href="/dashboard">
                           <PlusCircle className="w-4 h-4" />
                           List Your League
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     )}
                   </div>
                 ) : user ? (
-                  <Link href="/dashboard">
-                    <Button className="gap-2" data-testid="button-list-league-empty">
+                  <Button className="gap-2" data-testid="button-list-league-empty" asChild><Link href="/dashboard">
                       <PlusCircle className="w-4 h-4" />
                       List Your League
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 ) : (
-                  <Link href="/auth">
-                    <Button className="gap-2" data-testid="button-signin-to-list">
+                  <Button className="gap-2" data-testid="button-signin-to-list" asChild><Link href="/auth">
                       <PlusCircle className="w-4 h-4" />
                       Sign In to List a League
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 )}
               </CardContent>
             </Card>

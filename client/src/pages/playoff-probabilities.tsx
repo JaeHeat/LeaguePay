@@ -269,11 +269,9 @@ export default function PlayoffProbabilities() {
         <header className="border-b bg-card">
           <div className="container max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <Link href={leagueId ? `/leagues/${leagueId}` : "/dashboard"}>
-                <Button variant="ghost" size="icon" data-testid="button-back-error">
+              <Button variant="ghost" size="icon" data-testid="button-back-error" asChild><Link href={leagueId ? `/leagues/${leagueId}` : "/dashboard"}>
                   <ArrowLeft className="h-5 w-5" />
-                </Button>
-              </Link>
+              </Link></Button>
               <h1 className="text-xl font-bold">Playoff Probability Machine</h1>
             </div>
             <ThemeToggle />
@@ -310,11 +308,9 @@ export default function PlayoffProbabilities() {
       <header className="border-b bg-card sticky top-0 z-10">
         <div className="container max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Link href={leagueId ? `/leagues/${leagueId}` : "/dashboard"}>
-              <Button variant="ghost" size="icon" data-testid="button-back">
+            <Button variant="ghost" size="icon" data-testid="button-back" asChild><Link href={leagueId ? `/leagues/${leagueId}` : "/dashboard"}>
                 <ArrowLeft className="h-5 w-5" />
-              </Button>
-            </Link>
+            </Link></Button>
             <div>
               <h1 className="text-xl font-bold flex items-center gap-2">
                 <Target className="h-5 w-5 text-primary" />

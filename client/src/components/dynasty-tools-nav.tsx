@@ -46,17 +46,15 @@ export function DynastyToolsNav({ currentTool, sleeperUsername, leagueId }: Dyna
         const isActive = tool.id === currentTool;
         
         return (
-          <Link key={tool.id} href={getPath(tool)}>
-            <Button
+          <Button
               variant={isActive ? "secondary" : "ghost"}
               size="sm"
               className={`gap-2 ${isActive ? "bg-background shadow-sm" : ""}`}
               data-testid={`nav-${tool.id}`}
-            >
+             asChild><Link key={tool.id} href={getPath(tool)}>
               <Icon className="w-4 h-4" />
               <span className="hidden sm:inline">{tool.label}</span>
-            </Button>
-          </Link>
+          </Link></Button>
         );
       })}
     </div>

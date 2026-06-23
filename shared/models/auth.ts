@@ -24,6 +24,7 @@ export const users = pgTable("users", {
   showOnLeaderboard: boolean("show_on_leaderboard").notNull().default(true),
   preferredCurrency: varchar("preferred_currency").notNull().default("USD"),
   country: varchar("country"),
+  state: varchar("state"), // 2-letter US state for geo-gating restricted jurisdictions
   sleeperUsername: varchar("sleeper_username"),
   sleeperUserId: varchar("sleeper_user_id"),
   commissionerSince: timestamp("commissioner_since"),
@@ -38,6 +39,12 @@ export const users = pgTable("users", {
   notificationPreferences: jsonb("notification_preferences").notNull().default({ payments: true, bets: true, league: true, marketplace: true }).$type<{ payments: boolean; bets: boolean; league: boolean; marketplace: boolean }>(),
   resetToken: varchar("reset_token"),
   resetTokenExpiry: timestamp("reset_token_expiry"),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  emailVerificationToken: varchar("email_verification_token"),
+  emailVerificationExpiry: timestamp("email_verification_expiry"),
+  totpSecret: varchar("totp_secret"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
+  totpRecoveryCodes: jsonb("totp_recovery_codes").$type<string[]>(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

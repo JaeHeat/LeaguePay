@@ -73,24 +73,24 @@ export async function pollSleeperTrades(): Promise<void> {
   for (const league of leagues) {
     try {
       if (!league.sleeperId) continue;
-      
+
       const currentYear = new Date().getFullYear();
-      
+
+      // Fetch league-level data ONCE per league, not once per trade/pick. These don't change across
+      // weeks/trades, so the previous per-trade refetch was O(trades) redundant Sleeper + DB calls.
+      const rosters = await fetchSleeperRosters(league.sleeperId);
+      const users = await fetchSleeperUsers(league.sleeperId);
+      const rosterToUser = Object.fromEntries(rosters.map(r => [r.roster_id, r.owner_id]));
+      const seasons = await storage.getLeagueSeasonsByLeague(league.id);
+
       for (let week = 1; week <= 18; week++) {
         const transactions = await fetchSleeperTransactions(league.sleeperId, week);
-        
+
         const trades = transactions.filter(t => t.type === "trade" && t.status === "complete");
-        
+
         for (const trade of trades) {
           if (!trade.draft_picks || trade.draft_picks.length === 0) continue;
-          
-          const rosters = await fetchSleeperRosters(league.sleeperId);
-          const users = await fetchSleeperUsers(league.sleeperId);
-          
-          const rosterToUser = Object.fromEntries(
-            rosters.map(r => [r.roster_id, r.owner_id])
-          );
-          
+
           for (const pick of trade.draft_picks) {
             const existingTrade = await storage.getDraftPickTradeByPickDetails(
               league.id,
@@ -115,8 +115,7 @@ export async function pollSleeperTrades(): Promise<void> {
             const toMember = await storage.getMemberBySleeperAndLeague(toSleeperId, league.id);
             
             if (!fromMember || !toMember) continue;
-            
-            const seasons = await storage.getLeagueSeasonsByLeague(league.id);
+
             const targetSeason = seasons.find(s => s.year === pick.season);
             
             let requiresPayment = false;
@@ -320,32 +319,27 @@ export async function sendTradeReminders(): Promise<void> {
   console.log("[Trade Enforcement] Reminder check complete");
 }
 
+// Wrap a job so a slow run never overlaps the next interval tick (re-entrancy guard).
+function guarded(name: string, fn: () => Promise<unknown>): () => void {
+  let running = false;
+  return () => {
+    if (running) {
+      console.log(`[Trade Enforcement] ${name} still running, skipping tick`);
+      return;
+    }
+    running = true;
+    Promise.resolve(fn())
+      .catch((error) => console.error(`[Trade Enforcement] Error in ${name}:`, error))
+      .finally(() => { running = false; });
+  };
+}
+
 export function startTradeEnforcementJobs(): void {
   console.log("[Trade Enforcement] Starting background jobs...");
-  
-  setInterval(async () => {
-    try {
-      await pollSleeperTrades();
-    } catch (error) {
-      console.error("[Trade Enforcement] Error in Sleeper poll:", error);
-    }
-  }, 60 * 60 * 1000);
-  
-  setInterval(async () => {
-    try {
-      await enforceTradeDeadlines();
-    } catch (error) {
-      console.error("[Trade Enforcement] Error in deadline enforcement:", error);
-    }
-  }, 30 * 60 * 1000);
-  
-  setInterval(async () => {
-    try {
-      await sendTradeReminders();
-    } catch (error) {
-      console.error("[Trade Enforcement] Error in reminders:", error);
-    }
-  }, 60 * 60 * 1000);
+
+  setInterval(guarded("Sleeper poll", pollSleeperTrades), 60 * 60 * 1000);
+  setInterval(guarded("deadline enforcement", enforceTradeDeadlines), 30 * 60 * 1000);
+  setInterval(guarded("reminders", sendTradeReminders), 60 * 60 * 1000);
   
   setTimeout(async () => {
     try {

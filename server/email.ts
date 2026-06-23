@@ -13,6 +13,14 @@ function escapeHtml(str: string): string {
 let connectionSettings: any;
 
 async function getCredentials() {
+  // Standard env vars (Railway / any host) take priority; the Replit connector is the fallback.
+  if (process.env.RESEND_API_KEY) {
+    return {
+      apiKey: process.env.RESEND_API_KEY,
+      fromEmail: process.env.RESEND_FROM_EMAIL || "LeaguePay <noreply@resend.dev>",
+    };
+  }
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? "repl " + process.env.REPL_IDENTITY
@@ -89,6 +97,41 @@ export async function sendPasswordResetEmail(
     return true;
   } catch (error) {
     console.error("[Email] Failed to send password reset email:", error);
+    return false;
+  }
+}
+
+export async function sendVerificationEmail(
+  toEmail: string,
+  verifyUrl: string
+): Promise<boolean> {
+  try {
+    const { client, fromEmail } = await getUncachableResendClient();
+    await client.emails.send({
+      from: fromEmail || "LeaguePay <noreply@resend.dev>",
+      to: toEmail,
+      subject: "Verify your LeaguePay email",
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
+          <h2 style="color: #1a1a1a; margin-bottom: 16px;">Confirm your email</h2>
+          <p style="color: #4a4a4a; line-height: 1.6;">
+            Welcome to LeaguePay! Confirm your email so you can collect dues and cash out winnings.
+          </p>
+          <div style="text-align: center; margin: 32px 0;">
+            <a href="${verifyUrl}" style="background-color: #16a34a; color: white; padding: 12px 32px; border-radius: 6px; text-decoration: none; font-weight: 600; display: inline-block;">
+              Verify Email
+            </a>
+          </div>
+          <p style="color: #6b6b6b; font-size: 14px; line-height: 1.5;">This link expires in 24 hours.</p>
+          <hr style="border: none; border-top: 1px solid #e5e5e5; margin: 24px 0;" />
+          <p style="color: #999; font-size: 12px;">LeaguePay — Fantasy Sports Payment Platform</p>
+        </div>
+      `,
+    });
+    console.log(`[Email] Verification email sent to ${toEmail}`);
+    return true;
+  } catch (error) {
+    console.error("[Email] Failed to send verification email:", error);
     return false;
   }
 }

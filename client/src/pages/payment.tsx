@@ -272,18 +272,18 @@ export default function Payment() {
             This payment link is invalid or has expired. Double-check the link with your commissioner, or try one of the options below.
           </p>
           <div className="flex flex-col sm:flex-row gap-2 justify-center">
-            <a href="/dashboard">
-              <Button className="gap-2 w-full sm:w-auto" data-testid="button-not-found-dashboard">
+            <Button className="gap-2 w-full sm:w-auto" data-testid="button-not-found-dashboard" asChild>
+              <Link href="/dashboard">
                 <Trophy className="w-4 h-4" />
                 Go to Dashboard
-              </Button>
-            </a>
-            <a href="/">
-              <Button variant="outline" className="gap-2 w-full sm:w-auto" data-testid="button-not-found-home">
+              </Link>
+            </Button>
+            <Button variant="outline" className="gap-2 w-full sm:w-auto" data-testid="button-not-found-home" asChild>
+              <Link href="/">
                 <ArrowLeft className="w-4 h-4" />
                 Back to Home
-              </Button>
-            </a>
+              </Link>
+            </Button>
           </div>
           <a href="mailto:support@leaguepay.com" className="block mt-4 text-xs text-muted-foreground hover:text-primary" data-testid="link-not-found-support">
             Need help? Contact support
@@ -339,18 +339,18 @@ export default function Payment() {
             </p>
           )}
           <div className="flex flex-col sm:flex-row gap-2 justify-center">
-            <a href="/dashboard">
-              <Button className="gap-2" data-testid="button-go-dashboard">
+            <Button className="gap-2" data-testid="button-go-dashboard" asChild>
+              <Link href="/dashboard">
                 <Trophy className="w-4 h-4" />
                 Go to Dashboard
-              </Button>
-            </a>
-            <a href={`/leagues/${league.id}`}>
-              <Button variant="outline" className="gap-2" data-testid="button-view-league">
+              </Link>
+            </Button>
+            <Button variant="outline" className="gap-2" data-testid="button-view-league" asChild>
+              <Link href={`/leagues/${league.id}`}>
                 <Users className="w-4 h-4" />
                 View League
-              </Button>
-            </a>
+              </Link>
+            </Button>
           </div>
         </Card>
       </PaymentLayout>
@@ -549,9 +549,9 @@ function PaymentLayout({ children, onBack }: { children: React.ReactNode; onBack
               <span>Powered by LeaguePay</span>
             </div>
             <StripeBadge variant="footer" />
-            <a href="/" className="text-primary hover:underline text-xs" data-testid="link-learn-about">
+            <Link href="/" className="text-primary hover:underline text-xs" data-testid="link-learn-about">
               Learn more about LeaguePay
-            </a>
+            </Link>
           </div>
         </div>
       </footer>
@@ -1030,12 +1030,10 @@ function IdentityStep({
               <UserPlus className="w-4 h-4" />
               I'm New to This League
             </Button>
-            <Link href="/dashboard">
-              <Button className="gap-2" data-testid="button-go-dashboard-all-paid">
+            <Button className="gap-2" data-testid="button-go-dashboard-all-paid" asChild><Link href="/dashboard">
                 Go to Dashboard
                 <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
+            </Link></Button>
           </div>
         </CardContent>
       </Card>
@@ -1182,10 +1180,12 @@ function IdentityStep({
           <span className="font-medium">I'm new to this league</span>
         </button>
 
-        <p className="text-xs text-center text-muted-foreground" data-testid="text-not-me-hint">
-          Don't see your name?{" "}
-          <span className="font-medium">Contact your commissioner</span> — they may need to add you to the roster on Sleeper first.
-        </p>
+        <div className="text-center space-y-1">
+          <p className="text-xs text-muted-foreground" data-testid="text-not-me-hint">
+            Don't see your name? Your commissioner may need to add you to the roster on Sleeper first.
+          </p>
+          <NotifyCommissionerDialog league={league} />
+        </div>
 
         {selectedMemberId && !isNewMember && (() => {
           const selected = unpaidMembers.find(m => m.id === selectedMemberId);
@@ -1537,9 +1537,9 @@ function PaymentStep({
               <p className="text-sm font-medium text-green-700 dark:text-green-400">Save {PLATFORM_FEE_PERCENT}% with your wallet</p>
               <p className="text-xs text-green-600/80 dark:text-green-500/80">Fund your LeaguePay wallet to skip the platform fee on this and all future payments.</p>
             </div>
-            <a href="/wallet" className="text-xs font-medium text-green-700 dark:text-green-400 underline whitespace-nowrap" data-testid="link-fund-wallet">
+            <Link href="/wallet" className="text-xs font-medium text-green-700 dark:text-green-400 underline whitespace-nowrap" data-testid="link-fund-wallet">
               Fund wallet
-            </a>
+            </Link>
           </div>
         )}
 
@@ -1741,6 +1741,100 @@ function PaymentStep({
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+function NotifyCommissionerDialog({ league }: { league: PaymentLeague }) {
+  const { toast } = useToast();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [notifyEmail, setNotifyEmail] = useState("");
+
+  // No public support/notify endpoint exists for unauthenticated payers, so we
+  // honestly hand off to email (pre-filled to support) rather than invent one.
+  const handleSubmit = () => {
+    if (!name.trim() || !notifyEmail.trim()) {
+      toast({
+        title: "Missing details",
+        description: "Please enter your name and email so the commissioner can reach you.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const subject = `Can't find my name — ${league.name}`;
+    const body =
+      `Member can't find themselves: ${name.trim()} ${notifyEmail.trim()}\n\n` +
+      `League: ${league.name}\n` +
+      `Payment link: ${window.location.origin}/pay/${league.id}\n` +
+      (league.commissionerName ? `Commissioner: ${league.commissionerName}\n` : "") +
+      `\nPlease add me to the roster so I can pay my dues.`;
+    window.location.href = `mailto:support@leaguepay.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    toast({
+      title: "Opening your email app",
+      description: "Send the pre-filled message and your commissioner will be notified to add you.",
+    });
+    setOpen(false);
+    setName("");
+    setNotifyEmail("");
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <button
+          className="text-xs font-medium text-primary hover:underline inline-flex items-center gap-1"
+          data-testid="link-notify-commissioner"
+        >
+          <Mail className="w-3 h-3" />
+          Notify the commissioner
+        </button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <UserPlus className="w-5 h-5 text-primary" />
+            Notify the commissioner
+          </DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Can't find your name in {league.name}? Send your details and your commissioner will be asked to add you to the roster.
+          </p>
+          <div className="space-y-2">
+            <Label htmlFor="notify-name">Your Name</Label>
+            <Input
+              id="notify-name"
+              placeholder="Your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              data-testid="input-notify-name"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="notify-email">Your Email</Label>
+            <Input
+              id="notify-email"
+              type="email"
+              placeholder="you@example.com"
+              value={notifyEmail}
+              onChange={(e) => setNotifyEmail(e.target.value)}
+              data-testid="input-notify-email"
+            />
+          </div>
+          <Button
+            className="w-full gap-2"
+            onClick={handleSubmit}
+            data-testid="button-submit-notify"
+          >
+            <Mail className="w-4 h-4" />
+            Send to Commissioner
+          </Button>
+          <p className="text-[11px] text-center text-muted-foreground">
+            This opens your email app with a pre-filled message to LeaguePay support, who will loop in your commissioner.
+          </p>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 

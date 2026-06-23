@@ -2,7 +2,6 @@ import { storage } from "./storage";
 import { db } from "./db";
 import { fetchSleeperPlayoffBracket, fetchSleeperRosters, fetchSleeperUsers, fetchSleeperLeague, fetchSleeperRostersFull, fetchSleeperMatchups, SleeperBracket, SleeperRosterFull, SleeperMatchup } from "./sleeper";
 import type { League, LeagueSeason, Member, SeasonAward, WeeklyWinner } from "@shared/schema";
-import { weeklyChallenges } from "@shared/schema";
 import { eq, and, or } from "drizzle-orm";
 
 // Dynasty prize types that can be configured
@@ -193,7 +192,12 @@ export async function createSeasonAwards(
   if (!dynastyPrizes) {
     return results;
   }
-  
+
+  // Dynasty prize detection relies on Sleeper box scores — skip manual / non-Sleeper leagues.
+  if (!league.sleeperId) {
+    return results;
+  }
+
   const sleeperLeague = await fetchSleeperLeague(league.sleeperId);
   const playoffWeekStart = sleeperLeague.settings.playoff_week_start || 15;
   
@@ -336,13 +340,9 @@ export async function processSeasonAwardPayouts(league: League, season: LeagueSe
         continue;
       }
       
-      // Get current wallet balance and calculate new balance
-      const currentBalance = await storage.getWalletBalance(member.userId);
-      const newBalance = currentBalance + winner.amount;
-      
-      // Update user's wallet balance
-      await storage.updateWalletBalance(member.userId, newBalance);
-      
+      // Atomic credit (avoids lost updates if two payout passes overlap).
+      const newBalance = (await storage.adjustWalletBalance(member.userId, winner.amount, { allowNegative: true })) ?? 0;
+
       await storage.createWalletTransaction({
         userId: member.userId,
         type: "winnings",
@@ -375,13 +375,9 @@ export async function processSeasonAwardPayouts(league: League, season: LeagueSe
         championship_runner_up: "Championship Runner-Up",
       };
       
-      // Get current wallet balance and calculate new balance
-      const currentBalance = await storage.getWalletBalance(member.userId);
-      const newBalance = currentBalance + award.amount;
-      
-      // Update user's wallet balance
-      await storage.updateWalletBalance(member.userId, newBalance);
-      
+      // Atomic credit (avoids lost updates if two payout passes overlap).
+      const newBalance = (await storage.adjustWalletBalance(member.userId, award.amount, { allowNegative: true })) ?? 0;
+
       await storage.createWalletTransaction({
         userId: member.userId,
         type: "winnings",
@@ -412,6 +408,11 @@ export async function checkAndCreateAutoPayoutProposal(league: League, season: L
   // but not for already completed or cancelled seasons
   if (season.status === "completed" || season.status === "cancelled") {
     return { created: false, error: `Season is ${season.status}, cannot create auto payout` };
+  }
+
+  // Auto-payout detection reads playoff results from Sleeper — not applicable to manual leagues.
+  if (!league.sleeperId) {
+    return { created: false, error: "Auto-payout requires a Sleeper-linked league" };
   }
 
   try {
@@ -627,14 +628,29 @@ export function startAutoPayoutScheduler(intervalMinutes: number = 60): void {
 
   console.log(`[AutoPayout] Starting scheduler, checking every ${intervalMinutes} minutes`);
   
-  // Run initial checks
-  runAutoPayoutCheck();
-  autoSettleSideBets();
+  // Re-entrancy guard: each pass iterates all leagues with serial DB + Sleeper calls and can
+  // outlast the interval. Without this, a slow run would overlap the next tick and duplicate work.
+  let running = false;
+  const tick = async () => {
+    if (running) {
+      console.log("[AutoPayout] Previous run still in progress, skipping this tick");
+      return;
+    }
+    running = true;
+    try {
+      await runAutoPayoutCheck();
+      // Side-bet auto-settlement removed with the wagering subsystem.
+    } catch (err) {
+      console.error("[AutoPayout] Scheduler tick error:", err);
+    } finally {
+      running = false;
+    }
+  };
 
-  autoPayoutInterval = setInterval(() => {
-    runAutoPayoutCheck();
-    autoSettleSideBets(); // Also run side bet settlement
-  }, intervalMinutes * 60 * 1000);
+  // Run initial checks
+  void tick();
+
+  autoPayoutInterval = setInterval(() => { void tick(); }, intervalMinutes * 60 * 1000);
 }
 
 export function stopAutoPayoutScheduler(): void {
@@ -645,173 +661,3 @@ export function stopAutoPayoutScheduler(): void {
   }
 }
 
-// Auto-settle side bets for completed weeks
-export async function autoSettleSideBets(): Promise<{ settled: number; errors: string[] }> {
-  const results = { settled: 0, errors: [] as string[] };
-  
-  try {
-    const leagues = await storage.getAllLeagues();
-    
-    for (const league of leagues) {
-      if (!league.sleeperId) continue;
-      
-      try {
-        // Get pending/accepted side bets that need settlement
-        const pendingBets = await db.select().from(weeklyChallenges)
-          .where(and(
-            eq(weeklyChallenges.leagueId, league.id),
-            or(
-              eq(weeklyChallenges.status, "accepted"),
-              eq(weeklyChallenges.status, "funded")
-            )
-          ));
-        
-        if (pendingBets.length === 0) continue;
-        
-        // Group bets by week
-        const betsByWeek = new Map<number, typeof pendingBets>();
-        for (const bet of pendingBets) {
-          if (bet.status !== "accepted" && bet.status !== "funded") continue;
-          
-          const weekBets = betsByWeek.get(bet.week) || [];
-          weekBets.push(bet);
-          betsByWeek.set(bet.week, weekBets);
-        }
-        
-        // Get matchup results for each week with pending bets
-        const weekEntries = Array.from(betsByWeek.entries());
-        for (const [week, bets] of weekEntries) {
-          try {
-            const matchups = await fetchSleeperMatchups(league.sleeperId, week);
-            
-            // Create a map of roster_id to matchup (to get opponent info)
-            const matchupMap = new Map<number, { points: number; matchupId: number }>();
-            for (const m of matchups) {
-              matchupMap.set(m.roster_id, { points: m.points, matchupId: m.matchup_id });
-            }
-            
-            // Get rosters to map sleeper IDs
-            const rosters = await fetchSleeperRosters(league.sleeperId);
-            const sleeperIdToRoster = new Map<string, number>();
-            for (const r of rosters) {
-              if (r.owner_id) {
-                sleeperIdToRoster.set(r.owner_id, r.roster_id);
-              }
-            }
-            
-            // Get members for sleeper ID mapping
-            const members = await storage.getMembersByLeague(league.id);
-            const memberIdToSleeperId = new Map<string, string>();
-            for (const m of members) {
-              if (m.sleeperId) {
-                memberIdToSleeperId.set(m.id, m.sleeperId);
-              }
-            }
-            
-            for (const bet of bets) {
-              try {
-                // Get sleeper IDs for both players
-                const challengerSleeperId = memberIdToSleeperId.get(bet.challengerId);
-                const opponentSleeperId = memberIdToSleeperId.get(bet.opponentId);
-                
-                if (!challengerSleeperId || !opponentSleeperId) continue;
-                
-                const challengerRosterId = sleeperIdToRoster.get(challengerSleeperId);
-                const opponentRosterId = sleeperIdToRoster.get(opponentSleeperId);
-                
-                if (!challengerRosterId || !opponentRosterId) continue;
-                
-                const challengerMatchup = matchupMap.get(challengerRosterId);
-                const opponentMatchup = matchupMap.get(opponentRosterId);
-                
-                // Only settle if both have scores (week is complete)
-                if (!challengerMatchup || !opponentMatchup || challengerMatchup.points <= 0 || opponentMatchup.points <= 0) continue;
-                
-                // Determine winner based on bet type
-                let winnerId: string;
-                const challengerScore = challengerMatchup.points;
-                const opponentScore = opponentMatchup.points;
-                
-                if (bet.betType === "straight_up") {
-                  winnerId = challengerScore > opponentScore ? bet.challengerId : bet.opponentId;
-                } else if (bet.betType === "point_spread") {
-                  const handicapPoints = bet.handicapPoints || 0;
-                  const favorId = bet.handicapFavorId;
-                  let adjustedChallenger = challengerScore;
-                  let adjustedOpponent = opponentScore;
-                  
-                  if (favorId === bet.challengerId) {
-                    adjustedChallenger -= handicapPoints;
-                  } else {
-                    adjustedOpponent -= handicapPoints;
-                  }
-                  winnerId = adjustedChallenger > adjustedOpponent ? bet.challengerId : bet.opponentId;
-                } else if (bet.betType === "over_under") {
-                  const line = (bet.overUnderLine || 0) / 100; // Convert from cents to decimal
-                  const totalPoints = challengerScore + opponentScore;
-                  const isOver = bet.overUnderPick === "over";
-                  const betWon = isOver ? totalPoints > line : totalPoints < line;
-                  winnerId = betWon ? bet.challengerId : bet.opponentId;
-                } else {
-                  winnerId = challengerScore > opponentScore ? bet.challengerId : bet.opponentId;
-                }
-                
-                // Settle the bet
-                await db.update(weeklyChallenges)
-                  .set({
-                    status: "settled",
-                    winnerId: winnerId,
-                    challengerScore: Math.round(challengerScore * 100),
-                    opponentScore: Math.round(opponentScore * 100),
-                    settledAt: new Date(),
-                  })
-                  .where(eq(weeklyChallenges.id, bet.id));
-                
-                // Credit winner's wallet
-                const winningMember = members.find(m => m.id === winnerId);
-                if (winningMember?.userId) {
-                  const betAmount = bet.counterAmountCents || bet.amountCents;
-                  const feeRate = 0.05; // 5% fee
-                  const fee = Math.round(betAmount * feeRate);
-                  const winnings = betAmount * 2 - fee;
-                  
-                  const currentBalance = await storage.getWalletBalance(winningMember.userId);
-                  const newBalance = currentBalance + winnings;
-                  await storage.updateWalletBalance(winningMember.userId, newBalance);
-                  
-                  await storage.createWalletTransaction({
-                    userId: winningMember.userId,
-                    type: "winnings",
-                    amount: winnings,
-                    balanceAfter: newBalance,
-                    description: `Side bet won - Week ${week}`,
-                    leagueId: league.id,
-                    leagueName: league.name,
-                  });
-                }
-                
-                results.settled++;
-              } catch (betError) {
-                results.errors.push(`Bet ${bet.id}: ${betError instanceof Error ? betError.message : "Unknown error"}`);
-              }
-            }
-          } catch (weekError) {
-            results.errors.push(`Week ${week}: ${weekError instanceof Error ? weekError.message : "Unknown error"}`);
-          }
-        }
-        
-      } catch (leagueError) {
-        results.errors.push(`League ${league.name}: ${leagueError instanceof Error ? leagueError.message : "Unknown error"}`);
-      }
-    }
-    
-  } catch (error) {
-    results.errors.push(`Global error: ${error instanceof Error ? error.message : "Unknown error"}`);
-  }
-  
-  if (results.settled > 0) {
-    console.log(`[AutoSettleBets] Settled ${results.settled} side bets`);
-  }
-  
-  return results;
-}

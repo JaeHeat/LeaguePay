@@ -166,12 +166,12 @@ export default function CareerStatsPage() {
                     <h3 className="font-semibold text-lg">Build Your Legacy</h3>
                     <p className="text-muted-foreground text-sm mt-1">Sign in to track your championships, winnings, and career stats across every league you've played.</p>
                   </div>
-                  <a href="/auth?mode=register&returnUrl=%2Fcareer-stats">
-                    <Button className="w-full" data-testid="button-career-stats-signin">Sign In to View Career Stats</Button>
-                  </a>
-                  <a href="/auth?returnUrl=%2Fcareer-stats" className="block text-xs text-muted-foreground hover:text-foreground transition-colors">
+                  <Button className="w-full" data-testid="button-career-stats-signin" asChild>
+                    <Link href="/auth?mode=register&returnUrl=%2Fcareer-stats">Sign In to View Career Stats</Link>
+                  </Button>
+                  <Link href="/auth?returnUrl=%2Fcareer-stats" className="block text-xs text-muted-foreground hover:text-foreground transition-colors">
                     Already have an account? Sign in
-                  </a>
+                  </Link>
                 </CardContent>
               </Card>
             </div>
@@ -209,11 +209,9 @@ export default function CareerStatsPage() {
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         <Breadcrumbs items={[{ label: "Hall of Fame" }]} />
         <div className="flex items-center gap-4 flex-wrap">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="icon" data-testid="button-back">
+          <Button variant="ghost" size="icon" data-testid="button-back" asChild><Link href="/dashboard">
               <ArrowLeft className="w-4 h-4" />
-            </Button>
-          </Link>
+          </Link></Button>
           <div className="flex-1">
             <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
               <Trophy className="w-6 h-6 text-yellow-500" />
@@ -254,18 +252,14 @@ export default function CareerStatsPage() {
                 Join an existing league or start your own to begin building your Hall of Fame
               </p>
               <div className="flex items-center justify-center gap-3 flex-wrap">
-                <Link href="/create-league">
-                  <Button data-testid="button-create-league">
+                <Button data-testid="button-create-league" asChild><Link href="/create-league">
                     <Plus className="w-4 h-4 mr-2" />
                     Create a League
-                  </Button>
-                </Link>
-                <Link href="/marketplace">
-                  <Button variant="outline" data-testid="button-browse-marketplace">
+                </Link></Button>
+                <Button variant="outline" data-testid="button-browse-marketplace" asChild><Link href="/marketplace">
                     <ShoppingBag className="w-4 h-4 mr-2" />
                     Browse Marketplace
-                  </Button>
-                </Link>
+                </Link></Button>
               </div>
             </CardContent>
           </Card>

@@ -44,7 +44,15 @@ async function buildAll() {
     ...Object.keys(pkg.dependencies || {}),
     ...Object.keys(pkg.devDependencies || {}),
   ];
-  const externals = allDeps.filter((dep) => !allowlist.includes(dep));
+  // Optional, runtime-only packages that are intentionally NOT in package.json (installed only in
+  // prod when a feature is enabled, e.g. `npm i @sentry/node` + SENTRY_DSN). They're loaded via a
+  // guarded dynamic import, so they must be marked external or esbuild tries to resolve them at
+  // bundle time and fails.
+  const optionalExternals = ["@sentry/node"];
+  const externals = [
+    ...allDeps.filter((dep) => !allowlist.includes(dep)),
+    ...optionalExternals,
+  ];
 
   await esbuild({
     entryPoints: ["server/index.ts"],

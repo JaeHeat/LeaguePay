@@ -25,32 +25,161 @@ export class WebhookHandlers {
     try {
       const sync = await getStripeSync();
       const webhookSecret = sync.webhookSecret;
-      
-      if (webhookSecret) {
-        event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
-      } else {
-        console.log('No webhook secret available, skipping signature verification');
-        return;
+
+      // Fail closed: never process an unverified payload. Without a configured webhook secret we
+      // cannot prove the request came from Stripe, so a forged POST could mint wallet balance.
+      if (!webhookSecret) {
+        throw new Error(
+          'Stripe webhook secret is not configured — refusing to process unverified webhook.'
+        );
       }
+      event = stripe.webhooks.constructEvent(payload, signature, webhookSecret);
     } catch (err: any) {
       console.error('Webhook signature verification failed:', err.message);
       throw err;
     }
 
-    if (event.type === 'checkout.session.completed') {
-      const session = event.data.object as Stripe.Checkout.Session;
-      
-      // Handle squares purchase
-      if (session.metadata?.type === 'squares_purchase') {
-        await this.handleSquaresPurchaseCompleted(session);
-      } else if (session.metadata?.type === 'wallet_deposit') {
-        await this.handleWalletDepositCompleted(session);
-      } else if (session.metadata?.type === 'marketplace_claim') {
-        await this.handleMarketplaceClaimCompleted(session);
-      } else {
-        await this.handleCheckoutCompleted(session.id);
-      }
+    // Idempotency: atomically claim this event id. If it was already handled (Stripe retries /
+    // duplicate delivery), no-op so side effects (credits, member-paid flips) never run twice.
+    const isNew = await storage.markWebhookEventProcessed(event.id, event.type);
+    if (!isNew) {
+      console.log('Duplicate Stripe event ignored:', event.id);
+      return;
     }
+
+    try {
+      // For card payments `checkout.session.completed` arrives already paid. For ACH/e-check
+      // (us_bank_account) the debit settles asynchronously: `completed` arrives with
+      // payment_status "unpaid"/"processing", then `async_payment_succeeded` (paid) or
+      // `async_payment_failed` lands days later. Only run the money-moving side effects once the
+      // session is actually paid, so a member isn't marked paid before the ACH debit clears.
+      if (
+        event.type === 'checkout.session.completed' ||
+        event.type === 'checkout.session.async_payment_succeeded'
+      ) {
+        const session = event.data.object as Stripe.Checkout.Session;
+        if (session.payment_status === 'paid') {
+          await this.dispatchPaidSession(session);
+        } else {
+          console.log(`Checkout ${session.id} completed but not yet paid (${session.payment_status}) — awaiting async settlement`);
+        }
+      } else if (event.type === 'checkout.session.async_payment_failed') {
+        const session = event.data.object as Stripe.Checkout.Session;
+        console.log(`Async payment failed for checkout ${session.id} (type=${session.metadata?.type})`);
+        // Card flows never reach here; ACH failures leave the payment in its pending state so the
+        // member simply remains unpaid and can retry. (No balance was credited.)
+      } else if (event.type === 'charge.dispute.created') {
+        await this.handleDisputeCreated(event.data.object as Stripe.Dispute);
+      } else if (event.type === 'charge.dispute.closed' || event.type === 'charge.dispute.updated') {
+        await this.handleDisputeUpdated(event.data.object as Stripe.Dispute);
+      } else if (event.type === 'charge.refunded') {
+        await this.handleChargeRefunded(event.data.object as Stripe.Charge);
+      } else if (event.type === 'payout.paid' || event.type === 'payout.failed') {
+        await this.handlePayoutStatus(event.data.object as Stripe.Payout, event.type);
+      }
+    } catch (err) {
+      // Release the idempotency claim so Stripe's automatic retry can re-process this event;
+      // otherwise a transient failure would permanently block the side effects.
+      await storage.unmarkWebhookEventProcessed(event.id).catch(() => {});
+      throw err;
+    }
+  }
+
+  // Route a confirmed-paid checkout session to the right side-effect handler.
+  static async dispatchPaidSession(session: Stripe.Checkout.Session): Promise<void> {
+    if (session.metadata?.type === 'squares_purchase') {
+      await this.handleSquaresPurchaseCompleted(session);
+    } else if (session.metadata?.type === 'wallet_deposit') {
+      await this.handleWalletDepositCompleted(session);
+    } else if (session.metadata?.type === 'marketplace_claim') {
+      await this.handleMarketplaceClaimCompleted(session);
+    } else {
+      await this.handleCheckoutCompleted(session.id);
+    }
+  }
+
+  // Fan a notification out to every admin (used for chargebacks and other money-risk events).
+  static async notifyAdmins(title: string, message: string, actionUrl?: string): Promise<void> {
+    try {
+      const admins = await storage.getAdminUsers();
+      for (const admin of admins) {
+        await storage.createNotification({
+          userId: admin.id,
+          type: 'admin_alert',
+          title,
+          message,
+          category: 'payments',
+          ...(actionUrl ? { actionUrl } : {}),
+        });
+      }
+    } catch (err) {
+      console.error('Failed to notify admins:', err);
+    }
+  }
+
+  // A member filed a chargeback. Record it, alert admins, and (via the open-dispute count) freeze
+  // that user's withdrawals so they can't pull contested funds while the dispute is live.
+  static async handleDisputeCreated(dispute: Stripe.Dispute): Promise<void> {
+    const existing = await storage.getDisputeByStripeId(dispute.id);
+    if (existing) return; // idempotent at the row level too
+
+    const paymentIntentId = typeof dispute.payment_intent === 'string'
+      ? dispute.payment_intent
+      : dispute.payment_intent?.id;
+    const payment = paymentIntentId ? await storage.getPaymentByIntent(paymentIntentId) : undefined;
+    const member = payment ? await storage.getMember(payment.memberId) : undefined;
+
+    await storage.createDispute({
+      stripeDisputeId: dispute.id,
+      stripeChargeId: typeof dispute.charge === 'string' ? dispute.charge : dispute.charge?.id,
+      paymentIntentId: paymentIntentId || null,
+      userId: member?.userId || null,
+      leagueId: payment?.leagueId || null,
+      paymentId: payment?.id || null,
+      amount: dispute.amount,
+      currency: dispute.currency,
+      reason: dispute.reason,
+      status: dispute.status as any,
+      evidenceDueBy: dispute.evidence_details?.due_by ? new Date(dispute.evidence_details.due_by * 1000) : null,
+    });
+
+    if (payment) {
+      await storage.updatePayment(payment.id, { status: 'disputed' });
+    }
+
+    await this.notifyAdmins(
+      'Chargeback filed',
+      `A $${(dispute.amount / 100).toFixed(2)} dispute (${dispute.reason}) was opened${member?.displayName ? ` on ${member.displayName}'s payment` : ''}. Respond before the evidence deadline.`,
+      '/admin?tab=disputes',
+    );
+    console.log(`[Dispute] created ${dispute.id} reason=${dispute.reason} amount=${dispute.amount}`);
+  }
+
+  static async handleDisputeUpdated(dispute: Stripe.Dispute): Promise<void> {
+    const isClosed = dispute.status === 'won' || dispute.status === 'lost' || dispute.status === 'warning_closed';
+    await storage.updateDisputeByStripeId(dispute.id, {
+      status: dispute.status as any,
+      ...(isClosed ? { resolvedAt: new Date() } : {}),
+    });
+    if (isClosed) {
+      await this.notifyAdmins('Dispute resolved', `Dispute ${dispute.id} closed as "${dispute.status}".`, '/admin?tab=disputes');
+    }
+    console.log(`[Dispute] updated ${dispute.id} status=${dispute.status}`);
+  }
+
+  static async handleChargeRefunded(charge: Stripe.Charge): Promise<void> {
+    const paymentIntentId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    const payment = paymentIntentId ? await storage.getPaymentByIntent(paymentIntentId) : undefined;
+    if (payment) {
+      await storage.updatePayment(payment.id, { status: 'refunded' });
+      console.log(`[Refund] payment ${payment.id} marked refunded via Stripe`);
+    }
+  }
+
+  static async handlePayoutStatus(payout: Stripe.Payout, eventType: string): Promise<void> {
+    // Reconciliation hook for real Connect payouts: a Stripe payout settled or bounced. We log it
+    // here; once ENABLE_REAL_PAYOUTS is live this is where a withdrawal row would be reconciled.
+    console.log(`[Payout] ${eventType} id=${payout.id} amount=${payout.amount} status=${payout.status}`);
   }
 
   static async handleCheckoutCompleted(sessionId: string): Promise<void> {
@@ -130,10 +259,7 @@ export class WebhookHandlers {
       return;
     }
 
-    const currentBalance = await storage.getWalletBalance(userId);
-    const newBalance = currentBalance + amountCents;
-
-    await storage.updateWalletBalance(userId, newBalance);
+    const newBalance = (await storage.adjustWalletBalance(userId, amountCents, { allowNegative: true })) ?? 0;
 
     await storage.createWalletTransaction({
       userId,
@@ -302,18 +428,18 @@ export class WebhookHandlers {
         await storage.updateMarketplaceListing(listing.id, { spotsAvailable: newSpotsAvailable });
       }
 
-      if (listing.type === 'team_sale' && listing.sellerId) {
+      if (listing.type === 'team_sale' && listing.sellerId && !claim.sellerPaidAt) {
         const sellerAmount = listing.price;
-        await storage.updateWalletBalance(listing.sellerId, sellerAmount);
+        // Mark paid first (idempotency guard) so a webhook replay can't double-credit the seller.
+        await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
+        const sellerBalance = await storage.adjustWalletBalance(listing.sellerId, sellerAmount, { allowNegative: true });
         await storage.createWalletTransaction({
           userId: listing.sellerId,
           type: 'team_sale_credit',
           amount: sellerAmount,
-          description: `Team sale from ${listing.title}`,
-          referenceId: claim.id,
-          referenceType: 'listing_claim',
+          balanceAfter: sellerBalance ?? 0,
+          description: `Team sale from ${listing.title} (claim ${claim.id})`,
         });
-        await storage.updateListingClaim(claim.id, { sellerPaidAt: new Date() });
       }
 
       const league = await storage.getLeague(listing.leagueId);

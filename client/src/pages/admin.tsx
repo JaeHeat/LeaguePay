@@ -774,6 +774,59 @@ function MarketplaceTab() {
   );
 }
 
+function DisputesTab() {
+  const { data: disputes, isLoading } = useQuery<any[]>({ queryKey: ["/api/admin/disputes"] });
+
+  const statusColor = (s: string) =>
+    s === "won" ? "bg-green-500/10 text-green-600 border-green-500/30"
+    : s === "lost" ? "bg-red-500/10 text-red-600 border-red-500/30"
+    : s.includes("warning") ? "bg-amber-500/10 text-amber-600 border-amber-500/30"
+    : "bg-blue-500/10 text-blue-600 border-blue-500/30";
+
+  if (isLoading) return <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}</div>;
+
+  const open = (disputes || []).filter((d) => ["needs_response", "warning_needs_response", "under_review", "warning_under_review"].includes(d.status));
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Shield className="w-4 h-4" /> Chargebacks &amp; Disputes
+          </CardTitle>
+          <CardDescription>
+            {open.length > 0
+              ? `${open.length} open dispute${open.length === 1 ? "" : "s"} need attention — respond before the evidence deadline. Affected users' withdrawals are frozen.`
+              : "No open disputes. Chargebacks appear here automatically via Stripe webhooks."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {(!disputes || disputes.length === 0) ? (
+            <p className="text-sm text-muted-foreground text-center py-8">No disputes recorded</p>
+          ) : (
+            <div className="space-y-2 max-h-[600px] overflow-y-auto">
+              {disputes.map((d: any, i: number) => (
+                <div key={d.id || i} className="flex items-start justify-between gap-3 p-3 border rounded-lg text-sm" data-testid={`dispute-row-${i}`}>
+                  <div className="min-w-0">
+                    <p className="font-medium">${(d.amount / 100).toFixed(2)} · {d.reason || "dispute"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {d.evidenceDueBy ? `Evidence due ${new Date(d.evidenceDueBy).toLocaleDateString()}` : "No deadline"}
+                      {d.createdAt ? ` · opened ${new Date(d.createdAt).toLocaleDateString()}` : ""}
+                    </p>
+                  </div>
+                  <span className={`text-[11px] font-medium border rounded-full px-2 py-0.5 shrink-0 ${statusColor(d.status)}`}>
+                    {d.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function AuditLogTab() {
   const { data, isLoading } = useQuery<{ entries: any[] }>({ queryKey: ["/api/admin/audit-log"] });
 
@@ -1115,7 +1168,7 @@ export default function AdminPage() {
         <p className="text-muted-foreground">Platform analytics, user management, and system administration</p>
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-6">
+      <Tabs defaultValue={new URLSearchParams(typeof window !== "undefined" ? window.location.search : "").get("tab") || "overview"} className="space-y-6">
         <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="overview" className="flex items-center gap-1.5" data-testid="tab-overview">
             <BarChart3 className="w-4 h-4" /> Overview
@@ -1135,6 +1188,9 @@ export default function AdminPage() {
           <TabsTrigger value="marketplace" className="flex items-center gap-1.5" data-testid="tab-marketplace">
             <Store className="w-4 h-4" /> Marketplace
           </TabsTrigger>
+          <TabsTrigger value="disputes" className="flex items-center gap-1.5" data-testid="tab-disputes">
+            <Shield className="w-4 h-4" /> Disputes
+          </TabsTrigger>
           <TabsTrigger value="audit" className="flex items-center gap-1.5" data-testid="tab-audit">
             <ScrollText className="w-4 h-4" /> Audit Log
           </TabsTrigger>
@@ -1146,6 +1202,7 @@ export default function AdminPage() {
         <TabsContent value="users"><UsersTab /></TabsContent>
         <TabsContent value="leagues"><LeaguesTab /></TabsContent>
         <TabsContent value="marketplace"><MarketplaceTab /></TabsContent>
+        <TabsContent value="disputes"><DisputesTab /></TabsContent>
         <TabsContent value="audit"><AuditLogTab /></TabsContent>
       </Tabs>
     </div>

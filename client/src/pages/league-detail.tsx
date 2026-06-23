@@ -23,7 +23,7 @@ import {
   Trophy, ArrowLeft, DollarSign, Users, Clock, Check, X, Info, 
   Copy, Share2, ExternalLink, Calendar, Award, Loader2, LogOut,
   Crown, Plus, History, FileText, AlertTriangle, UserX, UserPlus,
-  Settings, Shield, Vote, ScrollText, Trash2, ArrowRightLeft, Target, ChevronRight, Dice6, Lock, RefreshCw,
+  Settings, Shield, Vote, ScrollText, Trash2, ArrowRightLeft, Target, ChevronRight, Lock, RefreshCw,
   MessageCircle, Pin, TrendingUp, Store, Bell, Mail, Download, RotateCcw,
   CheckCircle, AlertCircle, CreditCard, Sparkles
 } from "lucide-react";
@@ -35,10 +35,6 @@ import { Switch } from "@/components/ui/switch";
 import { format, formatDistanceToNow, isPast } from "date-fns";
 import { PayoutBreakdownDisplay } from "@/components/payout-breakdown";
 import { EmpirePotTracker, EmperorWatchBadge, EmpirePotBadge } from "@/components/empire-pot-tracker";
-import { WeeklyChallenges } from "@/components/weekly-challenges";
-import { MyActiveBets } from "@/components/my-active-bets";
-import { SideBetLeaderboard } from "@/components/side-bet-leaderboard";
-import { CommissionerSideBetSummary } from "@/components/commissioner-side-bet-summary";
 import { ChampionshipSplit } from "@/components/championship-split";
 import { CommissionerReputationCard, type CommissionerProfile } from "@/components/commissioner-reputation";
 import type { League, Member, LeagueSeason } from "@shared/schema";
@@ -51,6 +47,11 @@ import { CopyPaymentLink } from "@/components/copy-payment-link";
 import { SmartReminders } from "@/components/smart-reminders";
 import { BulkActions } from "@/components/bulk-actions";
 import { FeatureTooltip, FEATURE_TOOLTIPS } from "@/components/feature-tooltip";
+import { VoteActions } from "@/components/league-detail/vote-actions";
+import { LockCountdown } from "@/components/league-detail/lock-countdown";
+import { PendingMemberCard } from "@/components/league-detail/pending-member-card";
+import { MemberRow } from "@/components/league-detail/member-row";
+import { LeagueDetailSkeleton } from "@/components/league-detail/league-detail-skeleton";
 
 interface MemberWithSeasonPayments extends Member {
   paidThroughYear?: number | null;
@@ -82,78 +83,6 @@ const addSeasonSchema = z.object({
   buyIn: z.number().min(1, "Buy-in must be at least $1"),
 });
 
-function VoteActions({ proposalId, voteMutation }: { proposalId: string; voteMutation: any }) {
-  const [showDenyForm, setShowDenyForm] = useState(false);
-  const [counterProposal, setCounterProposal] = useState("");
-
-  if (showDenyForm) {
-    return (
-      <div className="space-y-2" data-testid={`deny-form-${proposalId}`}>
-        <Textarea
-          placeholder="Suggest alternative payout split (optional)"
-          value={counterProposal}
-          onChange={(e) => setCounterProposal(e.target.value)}
-          className="text-sm"
-          rows={3}
-          data-testid={`textarea-counter-proposal-${proposalId}`}
-        />
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            className="flex-1"
-            onClick={() => {
-              setShowDenyForm(false);
-              setCounterProposal("");
-            }}
-            data-testid={`button-cancel-deny-${proposalId}`}
-          >
-            Cancel
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            className="flex-1 gap-1 text-destructive hover:text-destructive"
-            disabled={voteMutation.isPending}
-            onClick={() => voteMutation.mutate({ proposalId, vote: "deny", reason: counterProposal || undefined })}
-            data-testid={`button-confirm-deny-${proposalId}`}
-          >
-            <X className="w-3 h-3" />
-            Submit Deny
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex gap-2">
-      <Button
-        size="sm"
-        variant="outline"
-        className="flex-1 gap-1"
-        disabled={voteMutation.isPending}
-        onClick={() => voteMutation.mutate({ proposalId, vote: "approve" })}
-        data-testid={`button-vote-approve-${proposalId}`}
-      >
-        <Check className="w-3 h-3" />
-        Approve
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        className="flex-1 gap-1 text-destructive hover:text-destructive"
-        disabled={voteMutation.isPending}
-        onClick={() => setShowDenyForm(true)}
-        data-testid={`button-vote-deny-${proposalId}`}
-      >
-        <X className="w-3 h-3" />
-        Deny
-      </Button>
-    </div>
-  );
-}
-
 export default function LeagueDetail() {
   const [, params] = useRoute("/leagues/:id");
   const { user, logout } = useAuth();
@@ -161,7 +90,7 @@ export default function LeagueDetail() {
   const { formatWithConversion, userCurrency } = useCurrency();
   const leagueId = params?.id;
 
-  const { data: league, isLoading } = useQuery<LeagueWithMembers>({
+  const { data: league, isLoading, isError, refetch } = useQuery<LeagueWithMembers>({
     queryKey: ["/api/leagues", leagueId],
     enabled: !!leagueId,
   });
@@ -171,6 +100,8 @@ export default function LeagueDetail() {
   });
 
   const [addSeasonOpen, setAddSeasonOpen] = useState(false);
+  const [addMembersOpen, setAddMembersOpen] = useState(false);
+  const [addMembersText, setAddMembersText] = useState("");
   const [orphanDialogOpen, setOrphanDialogOpen] = useState(false);
   const [claimDialogOpen, setClaimDialogOpen] = useState(false);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
@@ -221,7 +152,7 @@ export default function LeagueDetail() {
   const [, setLocation] = useLocation();
   const urlTab = new URLSearchParams(searchString).get("tab");
   const isJustCreated = new URLSearchParams(searchString).get("created") === "true";
-  const validTabs = ["overview", "payments", "bets", "history", "settings"];
+  const validTabs = ["overview", "payments", "history", "settings"];
   const [activeTab, setActiveTabState] = useState(validTabs.includes(urlTab || "") ? urlTab! : "overview");
   const [showCreatedBanner, setShowCreatedBanner] = useState(isJustCreated);
   const setActiveTab = (tab: string) => {
@@ -767,6 +698,78 @@ export default function LeagueDetail() {
     },
   });
 
+  // Send real payment reminders to a set of members (previously this only fired a toast and
+  // sent nothing — the commissioner believed reminders went out but members got none).
+  const remindMembersMutation = useMutation({
+    mutationFn: async (memberIds: string[]) => {
+      const results = await Promise.allSettled(
+        memberIds.map((id) =>
+          apiRequest("POST", `/api/leagues/${leagueId}/members/${id}/remind`),
+        ),
+      );
+      const sent = results.filter((r) => r.status === "fulfilled").length;
+      const failed = results.length - sent;
+      return { sent, failed };
+    },
+    onSuccess: ({ sent, failed }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leagues", leagueId] });
+      toast({
+        title: failed === 0 ? "Reminders Sent" : "Some Reminders Failed",
+        description: failed === 0
+          ? `Sent payment reminders to ${sent} member${sent === 1 ? "" : "s"}.`
+          : `Sent ${sent}, failed ${failed}. Please try the failed ones again.`,
+        variant: failed === 0 ? undefined : "destructive",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Couldn't Send Reminders", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Bulk "record offline payment" — marks several members paid at once (cash/Venmo leagues).
+  const markMembersPaidMutation = useMutation({
+    mutationFn: async (memberIds: string[]) => {
+      const results = await Promise.allSettled(
+        memberIds.map((id) =>
+          apiRequest("POST", `/api/leagues/${leagueId}/members/${id}/mark-paid`, {}),
+        ),
+      );
+      const marked = results.filter((r) => r.status === "fulfilled").length;
+      return { marked, failed: results.length - marked };
+    },
+    onSuccess: ({ marked, failed }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leagues", leagueId] });
+      toast({
+        title: failed === 0 ? "Marked as Paid" : "Some Updates Failed",
+        description: `${marked} member${marked === 1 ? "" : "s"} marked paid${failed ? `, ${failed} failed` : ""}.`,
+        variant: failed === 0 ? undefined : "destructive",
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Couldn't Mark Paid", description: error.message, variant: "destructive" });
+    },
+  });
+
+  // Manually add members (paste "Name, email" lines) — for non-Sleeper / cash / ESPN/Yahoo leagues.
+  const addMembersMutation = useMutation({
+    mutationFn: async (members: { displayName: string; email?: string }[]) => {
+      const res = await apiRequest("POST", `/api/leagues/${leagueId}/members`, { members });
+      return res.json() as Promise<{ added: number; skipped: number }>;
+    },
+    onSuccess: ({ added, skipped }) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leagues", leagueId] });
+      setAddMembersOpen(false);
+      setAddMembersText("");
+      toast({
+        title: added > 0 ? "Members Added" : "No New Members",
+        description: `${added} added${skipped ? `, ${skipped} skipped (blank or duplicate)` : ""}.`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Couldn't Add Members", description: error.message, variant: "destructive" });
+    },
+  });
+
   const syncRostersMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", `/api/leagues/${leagueId}/sync-rosters`);
@@ -802,6 +805,30 @@ export default function LeagueDetail() {
     return <LeagueDetailSkeleton />;
   }
 
+  if (isError) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <Card className="max-w-md mx-auto text-center p-8 border-destructive/30" data-testid="error-league">
+          <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
+            <AlertTriangle className="w-6 h-6 text-destructive" />
+          </div>
+          <h2 className="text-xl font-semibold mb-2">Couldn't load this league</h2>
+          <p className="text-muted-foreground mb-6">
+            Something went wrong while loading the league. Please try again.
+          </p>
+          <div className="flex items-center justify-center gap-2">
+            <Button variant="outline" onClick={() => refetch()} data-testid="button-retry-league">
+              Try again
+            </Button>
+            <Button variant="ghost" asChild>
+              <Link href="/">Go to Dashboard</Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
   if (!league) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
@@ -811,9 +838,9 @@ export default function LeagueDetail() {
           <p className="text-muted-foreground mb-6">
             This league doesn't exist or you don't have access.
           </p>
-          <Link href="/">
-            <Button>Go to Dashboard</Button>
-          </Link>
+          <Button asChild><Link href="/">
+            Go to Dashboard
+          </Link></Button>
         </Card>
       </div>
     );
@@ -1053,12 +1080,12 @@ export default function LeagueDetail() {
                       
                       {currentMember && !isPaid && (
                         <div className="mt-4">
-                          <a href={`/pay/${leagueId}`}>
-                            <Button className="w-full gap-2" data-testid="button-pay-dynasty">
+                          <Button className="w-full gap-2" data-testid="button-pay-dynasty" asChild>
+                            <Link href={`/pay/${leagueId}`}>
                               <DollarSign className="w-4 h-4" />
                               Pay {yearsRequired > 1 ? `${yearsRequired} Years Upfront` : "League Dues"}
-                            </Button>
-                          </a>
+                            </Link>
+                          </Button>
                         </div>
                       )}
                     </div>
@@ -1083,14 +1110,6 @@ export default function LeagueDetail() {
                 data-testid="tab-payments"
               >
                 Payments
-              </Button>
-              <Button
-                variant={activeTab === "bets" ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setActiveTab("bets")}
-                data-testid="tab-bets"
-              >
-                Bets & Games
               </Button>
               <Button
                 variant={activeTab === "history" ? "secondary" : "ghost"}
@@ -1144,15 +1163,23 @@ export default function LeagueDetail() {
                           : `$${league.buyIn} buy-in for ${league.season} season`
                       }
                     </p>
+                    {/* Multi-year dynasty escrow: show how far ahead the member is prepaid + what's held. */}
+                    {currentMember.paymentStatus === "paid" && (currentMember.paidYearsRemaining || 0) > 1 && (
+                      <p className="text-xs text-primary font-medium mt-0.5 flex items-center gap-1" data-testid="text-escrow-status">
+                        <Shield className="w-3 h-3" />
+                        Paid through {parseInt(league.season) + (currentMember.paidYearsRemaining || 1) - 1}
+                        {(currentMember.escrowAmount || 0) > 0 && ` · $${((currentMember.escrowAmount || 0) / 100).toFixed(0)} held in escrow`}
+                      </p>
+                    )}
                   </div>
                 </div>
                 {currentMember.paymentStatus !== "paid" && (
-                  <a href={`/pay/${leagueId}`}>
-                    <Button size="sm" className="gap-1.5 shrink-0" data-testid="button-pay-dues-banner">
+                  <Button size="sm" className="gap-1.5 shrink-0" data-testid="button-pay-dues-banner" asChild>
+                    <Link href={`/pay/${leagueId}`}>
                       <CreditCard className="w-3.5 h-3.5" />
                       Pay Now
-                    </Button>
-                  </a>
+                    </Link>
+                  </Button>
                 )}
               </div>
             )}
@@ -1331,12 +1358,7 @@ export default function LeagueDetail() {
                   members={league.members}
                   draftDate={league.draftDate ? new Date(league.draftDate).toISOString() : null}
                   leagueName={league.name}
-                  onSendReminder={(memberIds) => {
-                    toast({
-                      title: "Reminders Sent",
-                      description: `Sent payment reminders to ${memberIds.length} member(s)`,
-                    });
-                  }}
+                  onSendReminder={(memberIds) => remindMembersMutation.mutate(memberIds)}
                 />
                 <CopyPaymentLink 
                   leagueId={leagueId!}
@@ -1540,7 +1562,7 @@ export default function LeagueDetail() {
               />
             )}
 
-            {activeTab === "bets" && user?.id && currentMember && league.status === "active" && league.payoutStructure.length >= 2 && (() => {
+            {activeTab === "overview" && user?.id && currentMember && league.status === "active" && league.payoutStructure.length >= 2 && (() => {
               const winnerPayout = league.payoutStructure.find(p => p.place === 1);
               const runnerUpPayout = league.payoutStructure.find(p => p.place === 2);
               if (!winnerPayout || !runnerUpPayout) return null;
@@ -1567,9 +1589,9 @@ export default function LeagueDetail() {
                   currentMemberId={currentMember.id}
                   opponentUserId={opponent.userId!}
                   opponentMemberId={opponent.id}
-                  opponentRosterId={parseInt(opponent.sleeperId) || 0}
+                  opponentRosterId={parseInt(opponent.sleeperId || "0") || 0}
                   opponentName={opponent.displayName}
-                  myRosterId={parseInt(currentMember.sleeperId) || 0}
+                  myRosterId={parseInt(currentMember.sleeperId || "0") || 0}
                   myName={currentMember.displayName}
                   originalWinnerPayoutCents={winnerCents}
                   originalRunnerUpPayoutCents={runnerUpCents}
@@ -1579,159 +1601,6 @@ export default function LeagueDetail() {
                 />
               );
             })()}
-
-            {activeTab === "overview" && (
-              <Card className="hover-elevate cursor-pointer" data-testid="card-playoff-probabilities">
-                <Link href={`/leagues/${league.id}/probabilities`}>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center">
-                          <Target className="w-5 h-5 text-primary" />
-                        </div>
-                        <div>
-                          <CardTitle className="text-base">Playoff Probability Machine</CardTitle>
-                          <CardDescription>Monte Carlo simulation for playoff odds</CardDescription>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <p className="text-sm text-muted-foreground">
-                      Calculate playoff, bye, #1 seed, and championship odds for every team based on 10,000 simulations.
-                    </p>
-                  </CardContent>
-                </Link>
-              </Card>
-            )}
-
-            {activeTab === "overview" && league.leagueType === "dynasty" && (
-              <Card className="hover-elevate cursor-pointer" data-testid="card-draft-lottery">
-                <Link href={`/leagues/${league.id}/draft-lottery`}>
-                  <CardHeader className="pb-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-amber-500/10 flex items-center justify-center">
-                          <Dice6 className="w-5 h-5 text-amber-500" />
-                        </div>
-                        <div>
-                          <CardTitle className="text-base">Draft Lottery</CardTitle>
-                          <CardDescription>Determine rookie draft order</CardDescription>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-5 h-5 text-muted-foreground" />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <p className="text-sm text-muted-foreground">
-                      Run a weighted lottery, random draw, animated race, or Max PF anti-tank to set draft order.
-                    </p>
-                  </CardContent>
-                </Link>
-              </Card>
-            )}
-
-            {activeTab === "overview" && league.leagueType === "dynasty" && (
-              <Card data-testid="card-dynasty-tools">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <TrendingUp className="w-5 h-5 text-primary" />
-                    Analyze with Dynasty Tools
-                  </CardTitle>
-                  <CardDescription>
-                    Evaluate trades, track your portfolio, and see power rankings
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <Link href={`/trade-calculator${league.sleeperId ? `?league=${league.sleeperId}` : ""}`}>
-                    <div className="flex items-center justify-between p-3 rounded-lg hover-elevate cursor-pointer" data-testid="link-dynasty-trade-calculator">
-                      <div className="flex items-center gap-3">
-                        <ArrowRightLeft className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">Trade Calculator</p>
-                          <p className="text-xs text-muted-foreground">Evaluate trade fairness with dynasty values</p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                  </Link>
-                  <Link href={`/dynasty-portfolio${league.sleeperId ? `?league=${league.sleeperId}` : ""}`}>
-                    <div className="flex items-center justify-between p-3 rounded-lg hover-elevate cursor-pointer" data-testid="link-dynasty-portfolio">
-                      <div className="flex items-center gap-3">
-                        <DollarSign className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">Dynasty Portfolio</p>
-                          <p className="text-xs text-muted-foreground">Track your roster value over time</p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                  </Link>
-                  <Link href={`/power-rankings/${league.sleeperId || league.id}`}>
-                    <div className="flex items-center justify-between p-3 rounded-lg hover-elevate cursor-pointer" data-testid="link-dynasty-power-rankings">
-                      <div className="flex items-center gap-3">
-                        <Trophy className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">Power Rankings</p>
-                          <p className="text-xs text-muted-foreground">See how your team stacks up in the league</p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                  </Link>
-                  <Link href={`/valuation${league.sleeperId ? `?league=${league.sleeperId}` : ""}`}>
-                    <div className="flex items-center justify-between p-3 rounded-lg hover-elevate cursor-pointer" data-testid="link-dynasty-valuation">
-                      <div className="flex items-center gap-3">
-                        <Target className="w-4 h-4 text-muted-foreground" />
-                        <div>
-                          <p className="text-sm font-medium">Player Valuations</p>
-                          <p className="text-xs text-muted-foreground">Browse current dynasty player values</p>
-                        </div>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                  </Link>
-                </CardContent>
-              </Card>
-            )}
-
-            {activeTab === "bets" && user?.id && (
-              <WeeklyChallenges
-                leagueId={league.id}
-                members={league.members}
-                currentUserId={user.id}
-                currentWeek={1}
-                seasonYear={league.season}
-                currency={league.currency || "USD"}
-              />
-            )}
-
-            {activeTab === "bets" && user?.id && currentMember && (
-              <MyActiveBets
-                leagueId={league.id}
-                currentWeek={1}
-                seasonYear={league.season}
-                currency={league.currency || "USD"}
-                currentMemberId={currentMember.id}
-              />
-            )}
-
-            {activeTab === "bets" && (
-              <SideBetLeaderboard
-                leagueId={league.id}
-                seasonYear={league.season}
-                currency={league.currency || "USD"}
-              />
-            )}
-
-            {activeTab === "bets" && league.isCommissioner && (
-              <CommissionerSideBetSummary
-                leagueId={league.id}
-                currentWeek={1}
-                currency={league.currency || "USD"}
-              />
-            )}
 
             {activeTab === "payments" && league.leagueType === "dynasty" && seasons && seasons.length > 1 && (
               <Card data-testid="card-multiyear-payment-grid">
@@ -4464,14 +4333,58 @@ export default function LeagueDetail() {
                   data-testid="input-member-search"
                 />
                 {league.isCommissioner && (
+                  <div className="mb-3 flex justify-end">
+                    <Dialog open={addMembersOpen} onOpenChange={setAddMembersOpen}>
+                      <DialogTrigger asChild>
+                        <Button variant="outline" size="sm" data-testid="button-add-members">
+                          <UserPlus className="w-4 h-4 mr-1" />
+                          Add Members
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Add Members Manually</DialogTitle>
+                          <DialogDescription>
+                            One member per line as <span className="font-medium">Name, email</span> (email optional).
+                            Great for cash leagues or ESPN/Yahoo rosters — no Sleeper needed.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <Textarea
+                          rows={8}
+                          placeholder={"Jordan Smith, jordan@email.com\nAlex Lee\nSam Rivera, sam@email.com"}
+                          value={addMembersText}
+                          onChange={(e) => setAddMembersText(e.target.value)}
+                          data-testid="textarea-add-members"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <Button variant="ghost" onClick={() => setAddMembersOpen(false)}>Cancel</Button>
+                          <Button
+                            disabled={addMembersMutation.isPending || !addMembersText.trim()}
+                            onClick={() => {
+                              const members = addMembersText
+                                .split("\n")
+                                .map((line) => {
+                                  const [name, email] = line.split(",").map((s) => s.trim());
+                                  return name ? { displayName: name, email: email || undefined } : null;
+                                })
+                                .filter((m): m is { displayName: string; email?: string } => m !== null);
+                              if (members.length) addMembersMutation.mutate(members);
+                            }}
+                            data-testid="button-submit-add-members"
+                          >
+                            {addMembersMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Add Members"}
+                          </Button>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                )}
+                {league.isCommissioner && (
                   <BulkActions
                     members={league.members}
-                    onSendReminders={(memberIds) => {
-                      toast({
-                        title: "Bulk Reminders Sent",
-                        description: `Sent payment reminders to ${memberIds.length} unpaid member(s)`,
-                      });
-                    }}
+                    onSendReminders={(memberIds) => remindMembersMutation.mutate(memberIds)}
+                    onMarkPaid={(memberIds) => markMembersPaidMutation.mutate(memberIds)}
+                    isLoading={remindMembersMutation.isPending || markMembersPaidMutation.isPending}
                   />
                 )}
                 {(() => {
@@ -4551,12 +4464,10 @@ export default function LeagueDetail() {
                     </div>
                   </div>
 
-                  <Link href={`/leagues/${league.id}/list-league`}>
-                    <Button variant="outline" className="w-full gap-2" data-testid="button-list-on-marketplace">
+                  <Button variant="outline" className="w-full gap-2" data-testid="button-list-on-marketplace" asChild><Link href={`/leagues/${league.id}/list-league`}>
                       <Store className="w-4 h-4" />
                       List on Marketplace
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 </CardContent>
               </Card>
             )}
@@ -4589,470 +4500,13 @@ export default function LeagueDetail() {
                     </div>
                   </div>
 
-                  <Link href={`/sell-spot/${league.id}`}>
-                    <Button variant="outline" className="w-full gap-2" data-testid="button-sell-your-team">
+                  <Button variant="outline" className="w-full gap-2" data-testid="button-sell-your-team" asChild><Link href={`/sell-spot/${league.id}`}>
                       <DollarSign className="w-4 h-4" />
                       List My Team for Sale
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 </CardContent>
               </Card>
             )}
-          </div>
-        </div>
-      </main>
-    </div>
-  );
-}
-
-function LockCountdown({ seasonEndDate }: { seasonEndDate: Date }) {
-  const [timeLeft, setTimeLeft] = useState<{ days: number; hours: number; minutes: number } | null>(null);
-
-  useEffect(() => {
-    const calculateTimeLeft = () => {
-      const now = new Date();
-      const diff = seasonEndDate.getTime() - now.getTime();
-      
-      if (diff <= 0) {
-        setTimeLeft(null);
-        return;
-      }
-      
-      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-      const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
-      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-      
-      setTimeLeft({ days, hours, minutes });
-    };
-
-    calculateTimeLeft();
-    const interval = setInterval(calculateTimeLeft, 60000);
-    return () => clearInterval(interval);
-  }, [seasonEndDate]);
-
-  return (
-    <div className="mx-6 mb-4 p-4 rounded-md bg-destructive/10 border border-destructive/20" data-testid="alert-funds-locked">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-destructive">
-          <Lock className="w-4 h-4" />
-          <span className="font-medium">Funds Locked</span>
-        </div>
-        {timeLeft && (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Unlocks in:</span>
-            <div className="flex gap-1">
-              <div className="bg-destructive/20 px-2 py-1 rounded text-destructive font-mono">
-                {timeLeft.days}d
-              </div>
-              <div className="bg-destructive/20 px-2 py-1 rounded text-destructive font-mono">
-                {timeLeft.hours}h
-              </div>
-              <div className="bg-destructive/20 px-2 py-1 rounded text-destructive font-mono">
-                {timeLeft.minutes}m
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground mt-2">
-        Payouts cannot be created or approved until the season ends on {seasonEndDate.toLocaleDateString()}.
-      </p>
-    </div>
-  );
-}
-
-interface PendingMemberCardProps {
-  pending: PendingMember;
-  leagueId: string;
-  onRefund: (pendingId: string, reason: string) => void;
-  isRefunding: boolean;
-}
-
-function PendingMemberCard({ pending, leagueId, onRefund, isRefunding }: PendingMemberCardProps) {
-  const [sleeperStatus, setSleeperStatus] = useState<{ hasJoined: boolean; checking: boolean }>({ hasJoined: false, checking: false });
-  const { toast } = useToast();
-
-  const checkSleeperStatus = async () => {
-    setSleeperStatus({ ...sleeperStatus, checking: true });
-    try {
-      const res = await fetch(`/api/leagues/${leagueId}/pending-members/${pending.id}/sleeper-status`, {
-        credentials: "include",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSleeperStatus({ hasJoined: data.hasJoined, checking: false });
-        if (data.hasJoined) {
-          toast({
-            title: "Member Found!",
-            description: `${pending.sleeperUsername} has joined the Sleeper league.`,
-          });
-        } else {
-          toast({
-            title: "Not Found",
-            description: `${pending.sleeperUsername} hasn't joined the Sleeper league yet.`,
-            variant: "destructive",
-          });
-        }
-      }
-    } catch (e) {
-      setSleeperStatus({ hasJoined: false, checking: false });
-    }
-  };
-
-  return (
-    <div 
-      className="flex items-center justify-between p-3 border rounded-lg"
-      data-testid={`pending-member-${pending.id}`}
-    >
-      <div className="flex items-center gap-3">
-        <Avatar className="h-9 w-9">
-          <AvatarFallback className={sleeperStatus.hasJoined ? "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300" : "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300"}>
-            {(pending.sleeperUsername || "?")[0].toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-        <div>
-          <p className="font-medium">{pending.sleeperUsername}</p>
-          <p className="text-xs text-muted-foreground">{pending.email}</p>
-        </div>
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="text-right">
-          {sleeperStatus.hasJoined ? (
-            <Badge className="bg-green-500/20 text-green-600 border-green-300">
-              <Check className="w-3 h-3 mr-1" />
-              Joined Sleeper
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-amber-600 border-amber-300">
-              Awaiting Sleeper Join
-            </Badge>
-          )}
-          <p className="text-xs text-muted-foreground mt-1">
-            Paid ${(pending.amountPaidCents / 100).toFixed(2)} ({pending.yearsPaid}yr)
-          </p>
-        </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={checkSleeperStatus}
-          disabled={sleeperStatus.checking}
-          data-testid={`button-check-status-${pending.id}`}
-        >
-          {sleeperStatus.checking ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
-          )}
-        </Button>
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button 
-              size="sm" 
-              variant="destructive"
-              data-testid={`button-refund-${pending.id}`}
-            >
-              Refund
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Refund Pending Member</DialogTitle>
-              <DialogDescription>
-                This will refund the payment to {pending.sleeperUsername} and remove their reservation.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div className="p-3 bg-destructive/10 rounded-lg">
-                <p className="text-sm font-medium">Amount to refund</p>
-                <p className="text-2xl font-bold">${(pending.amountPaidCents / 100).toFixed(2)}</p>
-              </div>
-              <Button 
-                onClick={() => onRefund(pending.id, "Member did not join on Sleeper")}
-                disabled={isRefunding}
-                variant="destructive"
-                className="w-full"
-                data-testid={`button-confirm-refund-${pending.id}`}
-              >
-                {isRefunding ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Processing...
-                  </>
-                ) : (
-                  "Process Refund"
-                )}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-    </div>
-  );
-}
-
-function MemberRow({ member, isDynasty, isCommissioner, leagueId }: { member: MemberWithSeasonPayments; isDynasty?: boolean; isCommissioner?: boolean; leagueId?: string }) {
-  const isPaid = member.paymentStatus === "paid";
-  const { toast } = useToast();
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [markPaidNote, setMarkPaidNote] = useState("");
-  const [showInvoiceDialog, setShowInvoiceDialog] = useState(false);
-  const [invoiceEmail, setInvoiceEmail] = useState(member.email || "");
-
-  const sendInvoiceMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/leagues/${leagueId}/members/${member.id}/send-invoice`, {
-        email: invoiceEmail.trim() || undefined,
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({ title: data.success ? "Invoice Sent!" : "Could Not Send", description: data.message });
-      if (data.success) setShowInvoiceDialog(false);
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Could not send invoice", variant: "destructive" });
-    },
-  });
-
-  const markPaidMutation = useMutation({
-    mutationFn: async () => {
-      const note = markPaidNote.trim() || "Marked as paid by commissioner (offline/cash payment)";
-      const res = await apiRequest("POST", `/api/leagues/${leagueId}/members/${member.id}/mark-paid`, {
-        note,
-      });
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({ title: "Member marked as paid", description: data.message });
-      queryClient.invalidateQueries({ queryKey: ["/api/leagues", leagueId] });
-      setShowConfirm(false);
-      setMarkPaidNote("");
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
-  });
-
-  const revertPaidMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", `/api/leagues/${leagueId}/members/${member.id}/revert-paid`);
-      return res.json();
-    },
-    onSuccess: (data) => {
-      toast({ title: "Payment reverted", description: data.message });
-      queryClient.invalidateQueries({ queryKey: ["/api/leagues", leagueId] });
-    },
-    onError: (error: Error) => {
-      toast({ title: "Error", description: error.message, variant: "destructive" });
-    },
-  });
-
-  return (
-    <div className={`flex flex-col gap-2 p-3 rounded-lg bg-muted/30 ${showConfirm ? "" : ""}`}>
-      <div className="flex items-center gap-3">
-        <Avatar className="h-10 w-10">
-          <AvatarImage src={member.avatarUrl || undefined} />
-          <AvatarFallback className={isPaid ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive"}>
-            {member.displayName[0]?.toUpperCase()}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2">
-            <p className="font-medium truncate" data-testid={`text-member-name-${member.id}`}>
-              {member.displayName}
-            </p>
-            {member.userId && (
-              <ReputationBadge userId={member.userId} />
-            )}
-          </div>
-          {member.paidAt ? (
-            <p className="text-xs text-muted-foreground">
-              Paid {format(new Date(member.paidAt), "MMM d")}
-            </p>
-          ) : !isPaid ? (
-            <p className="text-xs text-destructive">Payment due</p>
-          ) : null}
-        </div>
-        {isPaid && isCommissioner && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs text-muted-foreground hover:text-destructive shrink-0"
-            onClick={() => revertPaidMutation.mutate()}
-            disabled={revertPaidMutation.isPending}
-            title="Revert to unpaid"
-            data-testid={`button-revert-paid-${member.id}`}
-          >
-            {revertPaidMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-          </Button>
-        )}
-
-        {!isPaid && isCommissioner && !showConfirm && (
-          <div className="flex items-center gap-1 shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-xs"
-              onClick={() => setShowConfirm(true)}
-              data-testid={`button-mark-paid-${member.id}`}
-            >
-              <DollarSign className="w-3 h-3 mr-1" />
-              Mark Paid
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs"
-              onClick={() => setShowInvoiceDialog(true)}
-              data-testid={`button-send-invoice-${member.id}`}
-              title="Send payment invoice by email"
-            >
-              <Mail className="w-3 h-3 mr-1" />
-              Invoice
-            </Button>
-            {leagueId && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs"
-                title="Copy payment link"
-                data-testid={`button-copy-payment-link-${member.id}`}
-                onClick={() => {
-                  const link = `${window.location.origin}/pay/${leagueId}?member=${member.id}`;
-                  navigator.clipboard.writeText(link).then(() => {
-                    toast({ title: "Link copied!", description: `Payment link for ${member.displayName} copied to clipboard.` });
-                  });
-                }}
-              >
-                <Copy className="w-3 h-3" />
-              </Button>
-            )}
-          </div>
-        )}
-
-        <Dialog open={showInvoiceDialog} onOpenChange={setShowInvoiceDialog}>
-          <DialogContent className="max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Send Payment Invoice</DialogTitle>
-              <DialogDescription>
-                Send a payment link to {member.displayName} by email.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-3 mt-2">
-              <div>
-                <label className="text-sm font-medium">Email Address</label>
-                <Input
-                  type="email"
-                  placeholder="member@example.com"
-                  value={invoiceEmail}
-                  onChange={(e) => setInvoiceEmail(e.target.value)}
-                  className="mt-1"
-                  data-testid={`input-invoice-email-${member.id}`}
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  {member.email ? `Pre-filled from member record` : "Enter the member's email address"}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  className="flex-1"
-                  onClick={() => sendInvoiceMutation.mutate()}
-                  disabled={sendInvoiceMutation.isPending || !invoiceEmail}
-                  data-testid={`button-confirm-invoice-${member.id}`}
-                >
-                  {sendInvoiceMutation.isPending ? "Sending..." : "Send Invoice"}
-                </Button>
-                <Button variant="outline" onClick={() => setShowInvoiceDialog(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-          isPaid 
-            ? "bg-primary/20 text-primary" 
-            : "bg-destructive/20 text-destructive"
-        }`}>
-          {isPaid ? <Check className="w-4 h-4" /> : <X className="w-4 h-4" />}
-        </div>
-      </div>
-      {!isPaid && isCommissioner && showConfirm && (
-        <div className="flex flex-col gap-2 pl-13">
-          <Input
-            placeholder='Optional note, e.g. "Paid via Venmo 2/15"'
-            value={markPaidNote}
-            onChange={(e) => setMarkPaidNote(e.target.value)}
-            className="text-sm"
-            data-testid={`input-mark-paid-note-${member.id}`}
-          />
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="default"
-              size="sm"
-              className="text-xs"
-              onClick={() => markPaidMutation.mutate()}
-              disabled={markPaidMutation.isPending}
-              data-testid={`button-confirm-mark-paid-${member.id}`}
-            >
-              {markPaidMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Confirm"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs"
-              onClick={() => { setShowConfirm(false); setMarkPaidNote(""); }}
-              data-testid={`button-cancel-mark-paid-${member.id}`}
-            >
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function LeagueDetailSkeleton() {
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 glass border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Skeleton className="w-32 h-8" />
-            <Skeleton className="w-8 h-8 rounded-full" />
-          </div>
-        </div>
-      </header>
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <Skeleton className="w-32 h-10 mb-6" />
-        <div className="flex flex-col lg:flex-row gap-8">
-          <div className="flex-1 space-y-6">
-            <Card className="p-6">
-              <div className="flex items-start gap-4 mb-6">
-                <Skeleton className="w-16 h-16 rounded-lg" />
-                <div className="flex-1 space-y-2">
-                  <Skeleton className="h-8 w-48" />
-                  <Skeleton className="h-4 w-64" />
-                </div>
-              </div>
-              <Skeleton className="h-3 w-full mb-4" />
-              <div className="grid sm:grid-cols-3 gap-4">
-                {[1, 2, 3].map((i) => (
-                  <Skeleton key={i} className="h-20 rounded-lg" />
-                ))}
-              </div>
-            </Card>
-          </div>
-          <div className="lg:w-96">
-            <Card className="p-6">
-              <Skeleton className="h-6 w-24 mb-4" />
-              <div className="space-y-2">
-                {[1, 2, 3, 4].map((i) => (
-                  <Skeleton key={i} className="h-14 rounded-lg" />
-                ))}
-              </div>
-            </Card>
           </div>
         </div>
       </main>

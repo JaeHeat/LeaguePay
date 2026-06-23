@@ -1,5 +1,5 @@
 import { useLocation, Link } from "wouter";
-import { Home, Trophy, Wallet, Store, Bell, MoreHorizontal, Calculator, Crown, Briefcase, BarChart3, Grid3X3, Dice5, TrendingUp, Award, Medal, User, HelpCircle, ListPlus, Shuffle, BellRing } from "lucide-react";
+import { Home, Trophy, Wallet, Store, Bell, MoreHorizontal, Grid3X3, Dice5, Award, Medal, User, HelpCircle, BellRing } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery } from "@tanstack/react-query";
@@ -19,18 +19,8 @@ const mainTabs = [
   { label: "Wallet", icon: Wallet, path: "/wallet" },
 ];
 
-const moreDynastyItems = [
-  { label: "Trade Calculator", path: "/trade-calculator", icon: Calculator },
-  { label: "Dynasty Valuation", path: "/valuation", icon: Crown },
-  { label: "Dynasty Portfolio", path: "/dynasty-portfolio", icon: Briefcase },
-  { label: "Power Rankings", path: "/power-rankings", icon: BarChart3 },
-];
-
 const moreGamesItems = [
   { label: "Super Bowl Squares", path: "/squares", icon: Grid3X3 },
-  { label: "Draft Lottery", path: "/draft-lottery", icon: Dice5 },
-  { label: "Draft Randomizer", path: "/randomizer", icon: Shuffle },
-  { label: "Playoff Odds", path: "/playoff-odds", icon: TrendingUp },
 ];
 
 const moreStatsItems = [
@@ -48,7 +38,7 @@ const moreAccountItems = [
   { label: "Support", path: "/support", icon: HelpCircle },
 ];
 
-const allMoreItems = [...moreDynastyItems, ...moreGamesItems, ...moreStatsItems, ...moreMarketItems, ...moreAccountItems];
+const allMoreItems = [...moreGamesItems, ...moreStatsItems, ...moreMarketItems, ...moreAccountItems];
 
 export function MobileBottomNav() {
   const isMobile = useIsMobile();
@@ -130,13 +120,6 @@ export function MobileBottomNav() {
               <SheetTitle>More</SheetTitle>
             </SheetHeader>
             <div className="py-4 space-y-4 max-h-[60vh] overflow-y-auto">
-              <MoreSection
-                title="Dynasty & Tools"
-                items={moreDynastyItems}
-                location={location}
-                onClose={() => setMoreOpen(false)}
-                sectionIcon={Crown}
-              />
               <MoreSection
                 title="Games & Contests"
                 items={moreGamesItems}

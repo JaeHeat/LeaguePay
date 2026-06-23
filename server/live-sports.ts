@@ -331,7 +331,7 @@ async function processQuarterPayout(
       status: "pending",
     });
     
-    const winnerNewBalance = await storage.updateWalletBalance(winningSquare.userId, normalPayout);
+    const winnerNewBalance = (await storage.adjustWalletBalance(winningSquare.userId, normalPayout, { allowNegative: true })) ?? 0;
     await storage.createWalletTransaction({
       userId: winningSquare.userId,
       type: "squares_winnings",
@@ -367,7 +367,7 @@ async function processQuarterPayout(
         status: "pending",
       });
       
-      const reverseNewBalance = await storage.updateWalletBalance(reverseSquare.userId, reversePayout);
+      const reverseNewBalance = (await storage.adjustWalletBalance(reverseSquare.userId, reversePayout, { allowNegative: true })) ?? 0;
       await storage.createWalletTransaction({
         userId: reverseSquare.userId,
         type: "squares_winnings",
@@ -404,14 +404,26 @@ export function startLiveScoreUpdater(intervalSeconds: number = 30): void {
   
   console.log(`[LiveSports] Starting live score updater (every ${intervalSeconds} seconds)`);
   
-  updateSquaresFromLiveScores();
-  
-  liveScoreInterval = setInterval(async () => {
-    const result = await updateSquaresFromLiveScores();
-    if (result.updated > 0) {
-      console.log(`[LiveSports] Updated ${result.updated} grids: ${result.grids.join(", ")}`);
+  // Re-entrancy guard: the 30s ESPN poll can take longer than one interval; skip overlapping runs.
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const result = await updateSquaresFromLiveScores();
+      if (result.updated > 0) {
+        console.log(`[LiveSports] Updated ${result.updated} grids: ${result.grids.join(", ")}`);
+      }
+    } catch (err) {
+      console.error("[LiveSports] Updater tick error:", err);
+    } finally {
+      running = false;
     }
-  }, intervalSeconds * 1000);
+  };
+
+  void tick();
+
+  liveScoreInterval = setInterval(() => { void tick(); }, intervalSeconds * 1000);
 }
 
 export function stopLiveScoreUpdater(): void {

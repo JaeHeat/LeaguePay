@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { useAuth } from "@/hooks/use-auth";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { US_STATES } from "@/lib/us-states";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Loader2, Mail, Lock, User, Eye, EyeOff, Check, Shield, CreditCard, AlertTriangle } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -33,6 +34,7 @@ type AuthMode = "login" | "register";
 const authSchema = z.object({
   firstName: z.string().optional(),
   lastName: z.string().optional(),
+  state: z.string().optional(),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(1, "Password is required"),
   confirmPassword: z.string().optional(),
@@ -45,6 +47,7 @@ const loginSchema = authSchema.extend({
 const registerSchema = z.object({
   firstName: z.string().min(1, "First name is required"),
   lastName: z.string().min(1, "Last name is required"),
+  state: z.string().min(2, "Please select your state"),
   email: z.string().email("Please enter a valid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   confirmPassword: z.string().min(1, "Please confirm your password"),
@@ -179,7 +182,7 @@ export default function AuthPage() {
 
   const form = useForm<AuthValues>({
     resolver: zodResolver(mode === "login" ? loginSchema : registerSchema),
-    defaultValues: { firstName: "", lastName: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: { firstName: "", lastName: "", state: "", email: "", password: "", confirmPassword: "" },
   });
 
   const watchedPassword = form.watch("password");
@@ -204,7 +207,7 @@ export default function AuthPage() {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async (data: { email: string; password: string; firstName: string; lastName: string }) => {
+    mutationFn: async (data: { email: string; password: string; firstName: string; lastName: string; state: string }) => {
       const res = await apiRequest("POST", "/api/auth/register", data);
       return res.json();
     },
@@ -252,6 +255,7 @@ export default function AuthPage() {
         password: values.password,
         firstName: values.firstName || "",
         lastName: values.lastName || "",
+        state: values.state || "",
       });
     }
   };
@@ -268,10 +272,10 @@ export default function AuthPage() {
       <header className="sticky top-0 z-50 glass border-b">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 gap-4">
-            <a href="/" className="flex items-center gap-2" data-testid="link-home">
+            <Link href="/" className="flex items-center gap-2" data-testid="link-home">
               <img src={logoIcon} alt="LeaguePay" className="w-8 h-8 rounded-md" />
               <span className="font-semibold text-lg"><span className="text-foreground">League</span><span className="text-primary">Pay</span></span>
-            </a>
+            </Link>
             <ThemeToggle />
           </div>
         </div>
@@ -361,6 +365,30 @@ export default function AuthPage() {
                           )}
                         />
                       </div>
+                      <FormField
+                        control={form.control}
+                        name="state"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>State</FormLabel>
+                            <FormControl>
+                              <select
+                                {...field}
+                                data-testid="select-register-state"
+                                disabled={isPending}
+                                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+                              >
+                                <option value="">Select your state…</option>
+                                {US_STATES.map((s) => (
+                                  <option key={s.code} value={s.code}>{s.name}</option>
+                                ))}
+                              </select>
+                            </FormControl>
+                            <p className="text-xs text-muted-foreground">Required — paid leagues aren't available in some states.</p>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
                     </motion.div>
                   )}
                 </AnimatePresence>

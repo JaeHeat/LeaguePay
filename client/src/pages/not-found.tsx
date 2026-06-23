@@ -37,24 +37,18 @@ export default function NotFound() {
         </div>
 
         <div className="flex flex-col gap-2.5 pt-2">
-          <Link href="/dashboard">
-            <Button className="w-full gap-2" data-testid="link-go-home">
+          <Button className="w-full gap-2" data-testid="link-go-home" asChild><Link href="/dashboard">
               <Home className="w-4 h-4" />
               Back to Dashboard
-            </Button>
-          </Link>
-          <Link href="/marketplace">
-            <Button variant="outline" className="w-full gap-2" data-testid="link-marketplace">
+          </Link></Button>
+          <Button variant="outline" className="w-full gap-2" data-testid="link-marketplace" asChild><Link href="/marketplace">
               <Search className="w-4 h-4" />
               Browse Marketplace
-            </Button>
-          </Link>
-          <Link href="/support">
-            <Button variant="ghost" className="w-full gap-2 text-muted-foreground" data-testid="link-get-help">
+          </Link></Button>
+          <Button variant="ghost" className="w-full gap-2 text-muted-foreground" data-testid="link-get-help" asChild><Link href="/support">
               <HelpCircle className="w-4 h-4" />
               Contact Support
-            </Button>
-          </Link>
+          </Link></Button>
         </div>
       </div>
     </div>

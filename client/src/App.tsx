@@ -5,6 +5,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { EmailVerificationBanner } from "@/components/email-verification-banner";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useAuth } from "@/hooks/use-auth";
 import NotFound from "@/pages/not-found";
@@ -26,18 +27,10 @@ const CareerStats = lazy(() => import("@/pages/career-stats"));
 const Leaderboard = lazy(() => import("@/pages/leaderboard"));
 const SquaresPage = lazy(() => import("@/pages/squares"));
 const SquaresGridPage = lazy(() => import("@/pages/squares-grid"));
-const PlayoffProbabilities = lazy(() => import("@/pages/playoff-probabilities"));
-const DraftLottery = lazy(() => import("@/pages/draft-lottery"));
-const DraftRandomizer = lazy(() => import("@/pages/draft-randomizer"));
-const LotteryWatch = lazy(() => import("@/pages/lottery-watch"));
 const Marketplace = lazy(() => import("@/pages/marketplace"));
 const MarketplaceListing = lazy(() => import("@/pages/marketplace-listing"));
 const SellSpot = lazy(() => import("@/pages/sell-spot"));
 const ListLeague = lazy(() => import("@/pages/list-league"));
-const DynastyValuation = lazy(() => import("@/pages/dynasty-valuation"));
-const TradeCalculator = lazy(() => import("@/pages/trade-calculator"));
-const DynastyPortfolio = lazy(() => import("@/pages/dynasty-portfolio"));
-const PowerRankings = lazy(() => import("@/pages/power-rankings"));
 const ResetPassword = lazy(() => import("@/pages/reset-password"));
 const ClaimSuccess = lazy(() => import("@/pages/claim-success"));
 const PaymentProgress = lazy(() => import("@/pages/payment-progress"));
@@ -67,6 +60,7 @@ function Router() {
 
   return (
     <Suspense fallback={fallback}>
+      <EmailVerificationBanner />
       <Switch>
         <Route path="/" component={user ? Dashboard : Landing} />
         <Route path="/dashboard">{user ? <Dashboard /> : <Redirect to="/auth?returnUrl=/dashboard" />}</Route>
@@ -84,24 +78,14 @@ function Router() {
         <Route path="/leaderboard" component={Leaderboard} />
         <Route path="/squares" component={SquaresPage} />
         <Route path="/squares/:id" component={SquaresGridPage} />
-        <Route path="/playoff-odds" component={PlayoffProbabilities} />
-        <Route path="/leagues/:leagueId/probabilities" component={PlayoffProbabilities} />
-        <Route path="/leagues/:leagueId/draft-lottery" component={DraftLottery} />
-        <Route path="/draft-lottery" component={DraftLottery} />
-        <Route path="/randomizer" component={DraftRandomizer} />
-        <Route path="/lottery/:shareCode" component={LotteryWatch} />
+        {/* Commodity tools (playoff odds, draft lottery/randomizer, dynasty valuation/portfolio,
+            trade calculator, power rankings) were de-routed to focus the product on the dues→payout
+            core + marketplace. The pages remain in the codebase but are no longer reachable. */}
         <Route path="/marketplace" component={Marketplace} />
         <Route path="/marketplace/claim-success" component={ClaimSuccess} />
         <Route path="/marketplace/:id" component={MarketplaceListing} />
         <Route path="/leagues/:leagueId/sell-spot" component={SellSpot} />
         <Route path="/leagues/:leagueId/list-league" component={ListLeague} />
-        <Route path="/valuation" component={DynastyValuation} />
-        <Route path="/valuation/:shareCode" component={DynastyValuation} />
-        <Route path="/trade-calculator" component={TradeCalculator} />
-        <Route path="/trade-calculator/:shareCode" component={TradeCalculator} />
-        <Route path="/portfolio" component={DynastyPortfolio} />
-        <Route path="/power-rankings" component={PowerRankings} />
-        <Route path="/power-rankings/:leagueId" component={PowerRankings} />
         <Route path="/notifications" component={Notifications} />
         <Route path="/profile" component={Profile} />
         <Route path="/leagues/:id/progress" component={PaymentProgress} />

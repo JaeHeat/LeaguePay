@@ -179,12 +179,14 @@ function useFavoriteLeagues() {
   return { favoriteLeagues, toggleFavorite, isFavorite };
 }
 
-function FirstRunBanner({ leagues, user }: { leagues: any[] | undefined; user: any }) {
+function FirstRunBanner({ leagues, user, suppressed }: { leagues: any[] | undefined; user: any; suppressed?: boolean }) {
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem("lp_first_run_dismissed") === "1"; } catch { return false; }
   });
 
-  if (dismissed || !user || (leagues && leagues.length > 0)) return null;
+  // Onboarding popups are mutually exclusive: if the WelcomeModal is showing this
+  // load, suppress the first-run banner so brand-new users aren't double-prompted.
+  if (suppressed || dismissed || !user || (leagues && leagues.length > 0)) return null;
 
   const isNewUser = user.createdAt
     ? Date.now() - new Date(user.createdAt).getTime() < 14 * 24 * 60 * 60 * 1000
@@ -226,11 +228,9 @@ function FirstRunBanner({ leagues, user }: { leagues: any[] | undefined; user: a
               <p className="text-sm font-medium">{s.label}</p>
               <p className="text-xs text-muted-foreground mt-0.5">{s.sub}</p>
               {s.href && (
-                <Link href={s.href}>
-                  <Button size="sm" className="mt-2 h-7 px-3 text-xs" data-testid={`button-first-run-step-${s.num}`}>
+                <Button size="sm" className="mt-2 h-7 px-3 text-xs" data-testid={`button-first-run-step-${s.num}`} asChild><Link href={s.href}>
                     Get started
-                  </Button>
-                </Link>
+                </Link></Button>
               )}
             </div>
           </div>
@@ -249,7 +249,7 @@ export default function Dashboard() {
   const { recentLeagues, addRecentLeague } = useRecentLeagues();
   const { favoriteLeagues, toggleFavorite, isFavorite } = useFavoriteLeagues();
 
-  const { data: leagues, isLoading: leaguesLoading } = useQuery<LeagueWithMembers[]>({
+  const { data: leagues, isLoading: leaguesLoading, isError: leaguesError, refetch: refetchLeagues } = useQuery<LeagueWithMembers[]>({
     queryKey: ["/api/leagues"],
     enabled: !!user,
   });
@@ -324,6 +324,19 @@ export default function Dashboard() {
   const [whatsNewSeen, setWhatsNewSeen] = useState(() => {
     try { return localStorage.getItem("lp_whats_new_seen") === WHATS_NEW_VERSION; } catch { return false; }
   });
+
+  // De-conflict onboarding popups: show at most one attention-grabber per load.
+  // Priority is (1) WelcomeModal, (2) first-run banner, (3) "What's New" dot.
+  // When a higher-priority onboarding prompt is active, suppress the lower ones.
+  const firstRunEligible = (() => {
+    try { if (localStorage.getItem("lp_first_run_dismissed") === "1") return false; } catch {}
+    if (!user || (leagues && leagues.length > 0)) return false;
+    const isNewUser = user.createdAt
+      ? Date.now() - new Date(user.createdAt).getTime() < 14 * 24 * 60 * 60 * 1000
+      : true;
+    return isNewUser;
+  })();
+  const onboardingActive = showWelcome || (!showWelcome && firstRunEligible);
   const [showWhatsNew, setShowWhatsNew] = useState(false);
   const [payAllConfirm, setPayAllConfirm] = useState(false);
   const [remindConfirmId, setRemindConfirmId] = useState<string | null>(null);
@@ -475,12 +488,10 @@ export default function Dashboard() {
             </Link>
             
             <div className="flex items-center gap-2">
-              <Link href="/year-in-review">
-                <Button variant="ghost" size="sm" className="hidden md:flex gap-1.5 text-xs" data-testid="button-profit-tracker">
+              <Button variant="ghost" size="sm" className="hidden md:flex gap-1.5 text-xs" data-testid="button-profit-tracker" asChild><Link href="/year-in-review">
                   <TrendingUp className="w-3.5 h-3.5 text-primary" />
                   Profit Tracker
-                </Button>
-              </Link>
+              </Link></Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -494,7 +505,7 @@ export default function Dashboard() {
               >
                 <Stars className="w-3.5 h-3.5 text-primary" />
                 What's New
-                {!whatsNewSeen && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-primary rounded-full" />}
+                {!whatsNewSeen && !onboardingActive && <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-primary rounded-full" />}
               </Button>
               <ThemeToggle />
               <NotificationBell />
@@ -503,51 +514,41 @@ export default function Dashboard() {
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link href="/career">
-                        <Button variant="ghost" size="icon" data-testid="button-career">
+                      <Button variant="ghost" size="icon" data-testid="button-career" asChild><Link href="/career">
                           <Trophy className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     </TooltipTrigger>
                     <TooltipContent>Career Stats</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link href="/leaderboard">
-                        <Button variant="ghost" size="icon" data-testid="button-leaderboard">
+                      <Button variant="ghost" size="icon" data-testid="button-leaderboard" asChild><Link href="/leaderboard">
                           <Globe className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     </TooltipTrigger>
                     <TooltipContent>Leaderboard</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link href="/squares">
-                        <Button variant="ghost" size="icon" data-testid="button-squares">
+                      <Button variant="ghost" size="icon" data-testid="button-squares" asChild><Link href="/squares">
                           <Grid3X3 className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     </TooltipTrigger>
                     <TooltipContent>Super Bowl Squares</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link href="/marketplace">
-                        <Button variant="ghost" size="icon" data-testid="button-marketplace">
+                      <Button variant="ghost" size="icon" data-testid="button-marketplace" asChild><Link href="/marketplace">
                           <Search className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     </TooltipTrigger>
                     <TooltipContent>Marketplace</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Link href="/admin">
-                        <Button variant="ghost" size="icon" data-testid="button-admin">
+                      <Button variant="ghost" size="icon" data-testid="button-admin" asChild><Link href="/admin">
                           <BarChart3 className="w-4 h-4" />
-                        </Button>
-                      </Link>
+                      </Link></Button>
                     </TooltipTrigger>
                     <TooltipContent>Admin Panel</TooltipContent>
                   </Tooltip>
@@ -654,7 +655,7 @@ export default function Dashboard() {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <PushNotificationBanner />
-        <FirstRunBanner leagues={leagues} user={user} />
+        <FirstRunBanner leagues={leagues} user={user} suppressed={showWelcome} />
         <motion.div 
           className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8"
           initial={{ opacity: 0, y: -10 }}
@@ -669,12 +670,10 @@ export default function Dashboard() {
               Manage your fantasy leagues and payments
             </p>
           </div>
-          <Link href="/leagues/new">
-            <Button className="gap-2" data-testid="button-create-league">
+          <Button className="gap-2" data-testid="button-create-league" asChild><Link href="/leagues/new">
               <Plus className="w-4 h-4" />
               Create League
-            </Button>
-          </Link>
+          </Link></Button>
         </motion.div>
 
         <div className="mb-8">
@@ -714,11 +713,10 @@ export default function Dashboard() {
                     <Badge variant="outline" className="bg-amber-500/10 text-amber-600 border-amber-500/30" data-testid="badge-pending-claims-total">
                       {totalPendingClaims} pending {totalPendingClaims === 1 ? "claim" : "claims"}
                     </Badge>
-                    <Link href="/marketplace" className="ml-auto" onClick={(e) => e.stopPropagation()}>
-                      <Button variant="ghost" size="sm" className="gap-1" data-testid="link-marketplace-activity">
+                    <Button variant="ghost" size="sm" className="gap-1" data-testid="link-marketplace-activity" asChild><Link href="/marketplace" className="ml-auto" onClick={(e) => e.stopPropagation()}>
+                      
                         View <ArrowRight className="w-3 h-3" />
-                      </Button>
-                    </Link>
+                    </Link></Button>
                   </CardContent>
                 </Card>
               </PopoverTrigger>
@@ -752,11 +750,9 @@ export default function Dashboard() {
                 </div>
                 {pendingClaims && pendingClaims.length > 5 && (
                   <div className="p-2 border-t">
-                    <Link href="/marketplace">
-                      <Button variant="ghost" size="sm" className="w-full gap-1 text-xs" data-testid="popover-view-all-claims">
+                    <Button variant="ghost" size="sm" className="w-full gap-1 text-xs" data-testid="popover-view-all-claims" asChild><Link href="/marketplace">
                         View all {pendingClaims.length} claims <ArrowRight className="w-3 h-3" />
-                      </Button>
-                    </Link>
+                    </Link></Button>
                   </div>
                 )}
               </PopoverContent>
@@ -992,11 +988,9 @@ export default function Dashboard() {
                             <ExternalLink className="w-3 h-3" />
                             Copy Link
                           </Button>
-                          <Link href={`/leagues/${league.id}`}>
-                            <Button variant="ghost" size="sm" className="text-xs gap-1" data-testid={`button-view-league-${league.id}`}>
+                          <Button variant="ghost" size="sm" className="text-xs gap-1" data-testid={`button-view-league-${league.id}`} asChild><Link href={`/leagues/${league.id}`}>
                               View <ArrowRight className="w-3 h-3" />
-                            </Button>
-                          </Link>
+                          </Link></Button>
                         </div>
                       </div>
                     );
@@ -1111,6 +1105,21 @@ export default function Dashboard() {
                 </Card>
               ))}
             </div>
+          ) : leaguesError ? (
+            <Card className="border-destructive/30" data-testid="error-leagues">
+              <CardContent className="flex flex-col items-center justify-center text-center py-12 gap-3">
+                <div className="w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center">
+                  <AlertTriangle className="w-6 h-6 text-destructive" />
+                </div>
+                <div>
+                  <h3 className="font-semibold">Couldn't load your leagues</h3>
+                  <p className="text-sm text-muted-foreground mt-1">Something went wrong while fetching your leagues. Please try again.</p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => refetchLeagues()} data-testid="button-retry-leagues">
+                  Try again
+                </Button>
+              </CardContent>
+            </Card>
           ) : leagues && leagues.length > 0 ? (
             <motion.div 
               className="grid gap-4"
@@ -1245,11 +1254,9 @@ export default function Dashboard() {
                 <Store className="w-5 h-5" />
                 My Marketplace Listings
               </h2>
-              <Link href="/marketplace">
-                <Button variant="ghost" size="sm" className="gap-1" data-testid="link-view-all-listings">
+              <Button variant="ghost" size="sm" className="gap-1" data-testid="link-view-all-listings" asChild><Link href="/marketplace">
                   View All <ArrowRight className="w-3 h-3" />
-                </Button>
-              </Link>
+              </Link></Button>
             </div>
             <div className="grid gap-3">
               {myListings.map((listing) => (
@@ -1302,11 +1309,9 @@ export default function Dashboard() {
                         </span>
                       </div>
                     </div>
-                    <Link href={`/marketplace/${listing.id}`}>
-                      <Button variant="outline" size="sm" data-testid={`link-manage-listing-${listing.id}`}>
+                    <Button variant="outline" size="sm" data-testid={`link-manage-listing-${listing.id}`} asChild><Link href={`/marketplace/${listing.id}`}>
                         Manage
-                      </Button>
-                    </Link>
+                    </Link></Button>
                   </div>
                 </Card>
               ))}
@@ -1341,11 +1346,9 @@ export default function Dashboard() {
                 </span>
               )}
             </h2>
-            <Link href="/marketplace">
-              <Button variant="ghost" size="sm" className="gap-1" data-testid="link-browse-marketplace">
+            <Button variant="ghost" size="sm" className="gap-1" data-testid="link-browse-marketplace" asChild><Link href="/marketplace">
                 Browse <ArrowRight className="w-3 h-3" />
-              </Button>
-            </Link>
+            </Link></Button>
           </div>
           {myClaims && myClaims.length > 0 ? (
             <div className="grid gap-3">
@@ -1455,12 +1458,10 @@ export default function Dashboard() {
                             {claim.paymentDeadline && (
                               <PaymentCountdown deadline={claim.paymentDeadline} claimId={claim.id} />
                             )}
-                            <Link href={`/marketplace/${claim.listing?.id || ""}?payClaimId=${claim.id}`}>
-                              <Button size="sm" className="h-7 text-xs gap-1" data-testid={`button-pay-now-${claim.id}`}>
+                            <Button size="sm" className="h-7 text-xs gap-1" data-testid={`button-pay-now-${claim.id}`} asChild><Link href={`/marketplace/${claim.listing?.id || ""}?payClaimId=${claim.id}`}>
                                 <DollarSign className="w-3 h-3" />
                                 Pay Now — ${(claim.amount / 100).toFixed(2)}
-                              </Button>
-                            </Link>
+                            </Link></Button>
                             {claim.sleeperInviteLink && (
                               <p className="text-xs text-muted-foreground">Sleeper invite will be available after payment.</p>
                             )}
@@ -1500,11 +1501,9 @@ export default function Dashboard() {
                               <AlertCircle className="w-3 h-3" />
                               Application denied{claim.denialReason ? `: ${claim.denialReason}` : ""}
                             </p>
-                            <Link href="/marketplace">
-                              <Button variant="ghost" size="sm" className="h-auto p-0 text-xs mt-1 text-muted-foreground hover:text-foreground" data-testid={`link-browse-more-${claim.id}`}>
+                            <Button variant="ghost" size="sm" className="h-auto p-0 text-xs mt-1 text-muted-foreground hover:text-foreground" data-testid={`link-browse-more-${claim.id}`} asChild><Link href="/marketplace">
                                 Browse more listings
-                              </Button>
-                            </Link>
+                            </Link></Button>
                           </div>
                         )}
                         {claim.status === "payment_expired" && (
@@ -1515,18 +1514,14 @@ export default function Dashboard() {
                             </p>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                               {claim.listing?.id && claim.listing?.status === "active" && (
-                                <Link href={`/marketplace/${claim.listing.id}`}>
-                                  <Button variant="outline" size="sm" className="h-auto py-1 text-xs gap-1" data-testid={`button-reapply-${claim.id}`}>
+                                <Button variant="outline" size="sm" className="h-auto py-1 text-xs gap-1" data-testid={`button-reapply-${claim.id}`} asChild><Link href={`/marketplace/${claim.listing.id}`}>
                                     <ArrowRight className="w-3 h-3" />
                                     Re-apply
-                                  </Button>
-                                </Link>
+                                </Link></Button>
                               )}
-                              <Link href="/marketplace">
-                                <Button variant="ghost" size="sm" className="h-auto p-0 text-xs text-muted-foreground hover:text-foreground" data-testid={`link-browse-more-expired-${claim.id}`}>
+                              <Button variant="ghost" size="sm" className="h-auto p-0 text-xs text-muted-foreground hover:text-foreground" data-testid={`link-browse-more-expired-${claim.id}`} asChild><Link href="/marketplace">
                                   Browse more listings
-                                </Button>
-                              </Link>
+                              </Link></Button>
                             </div>
                           </div>
                         )}
@@ -1546,11 +1541,9 @@ export default function Dashboard() {
             <Card className="p-8 text-center" data-testid="empty-claims">
               <ShoppingBag className="w-10 h-10 mx-auto mb-3 text-muted-foreground/50" />
               <p className="text-muted-foreground mb-3">No marketplace claims yet</p>
-              <Link href="/marketplace">
-                <Button variant="outline" size="sm" data-testid="button-browse-marketplace-empty">
+              <Button variant="outline" size="sm" data-testid="button-browse-marketplace-empty" asChild><Link href="/marketplace">
                   Browse Marketplace
-                </Button>
-              </Link>
+              </Link></Button>
             </Card>
           )}
         </motion.div>
@@ -1564,9 +1557,9 @@ export default function Dashboard() {
             <span className="ml-1">© {new Date().getFullYear()}</span>
           </div>
           <div className="flex items-center gap-4">
-            <a href="/terms" className="hover:text-foreground transition-colors" data-testid="footer-link-terms">Terms</a>
-            <a href="/privacy" className="hover:text-foreground transition-colors" data-testid="footer-link-privacy">Privacy</a>
-            <a href="/support" className="hover:text-foreground transition-colors" data-testid="footer-link-support">Support</a>
+            <Link href="/terms" className="hover:text-foreground transition-colors" data-testid="footer-link-terms">Terms</Link>
+            <Link href="/privacy" className="hover:text-foreground transition-colors" data-testid="footer-link-privacy">Privacy</Link>
+            <Link href="/support" className="hover:text-foreground transition-colors" data-testid="footer-link-support">Support</Link>
           </div>
         </div>
       </footer>
@@ -1719,12 +1712,11 @@ function LeagueCard({ league, currentUserId, isFavorite, onToggleFavorite, onCli
                   size="sm"
                 />
                 {isCurrentUserUnpaid && (
-                  <Link href={`/pay/${league.id}`} onClick={(e) => e.stopPropagation()} data-testid={`link-pay-dues-${league.id}`}>
-                    <Button variant="outline" size="sm" className="gap-1" data-testid={`button-pay-dues-${league.id}`}>
+                  <Button variant="outline" size="sm" className="gap-1" data-testid={`button-pay-dues-${league.id}`} asChild><Link href={`/pay/${league.id}`} onClick={(e) => e.stopPropagation()} data-testid={`link-pay-dues-${league.id}`}>
+                    
                       <CreditCard className="w-3 h-3" />
                       Pay
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 )}
               </div>
               

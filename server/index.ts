@@ -13,6 +13,9 @@ import { ogMiddleware } from "./og-middleware";
 import helmet from "helmet";
 import compression from "compression";
 import rateLimit from "express-rate-limit";
+import { captureError, installProcessGuards } from "./observability";
+
+installProcessGuards();
 
 const app = express();
 
@@ -22,6 +25,12 @@ app.use(helmet({
 }));
 
 app.use(compression());
+
+// Liveness probe — DB-independent, not rate-limited, fast. Used by Railway's healthcheck, Docker
+// HEALTHCHECK, and the uptime sentinel to confirm the process is up before routing traffic to it.
+app.get("/healthz", (_req, res) => {
+  res.status(200).json({ status: "ok", uptime: process.uptime() });
+});
 
 // Global API rate limiter — 300 requests per minute per IP across all /api routes
 const apiLimiter = rateLimit({
@@ -71,9 +80,14 @@ async function initStripe() {
     const stripeSync = await getStripeSync();
 
     log("Setting up managed webhook...", "stripe");
-    const domains = process.env.REPLIT_DOMAINS?.split(',') || [];
-    if (domains.length > 0) {
-      const webhookBaseUrl = `https://${domains[0]}`;
+    // Public base URL for the managed Stripe webhook — host-agnostic. Priority: explicit PUBLIC_URL
+    // (e.g. https://leaguepay.com) > Railway's auto-provided domain > Replit domains. On any host
+    // where one of these is set, the webhook endpoint self-registers with Stripe.
+    const webhookBaseUrl =
+      process.env.PUBLIC_URL ||
+      (process.env.RAILWAY_PUBLIC_DOMAIN ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}` : "") ||
+      (process.env.REPLIT_DOMAINS ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}` : "");
+    if (webhookBaseUrl) {
       try {
         const result = await stripeSync.findOrCreateManagedWebhook(
           `${webhookBaseUrl}/api/stripe/webhook`
@@ -156,8 +170,12 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
+      // Do NOT log response bodies for auth/user/wallet endpoints — they contain PII
+      // (emails, balances) and tokens. For other endpoints, log a truncated preview only.
+      const isSensitive = /\/(auth|login|user|wallet|withdraw|stripe)/i.test(path);
+      if (capturedJsonResponse && !isSensitive) {
+        const preview = JSON.stringify(capturedJsonResponse);
+        logLine += ` :: ${preview.length > 200 ? preview.slice(0, 200) + "…" : preview}`;
       }
 
       log(logLine);
@@ -171,11 +189,19 @@ app.use((req, res, next) => {
   await initStripe();
   await registerRoutes(httpServer, app);
 
-  app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
+  app.use((err: any, req: Request, res: Response, next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // Only surface a generic message to the client for 5xx — never leak internal error text.
+    const message = status >= 500 ? "Internal Server Error" : (err.message || "Request failed");
 
-    console.error("Internal Server Error:", err);
+    // Route every server error through the central sink (structured, redacted, Sentry-ready).
+    captureError(err, {
+      scope: "http",
+      method: req.method,
+      path: req.path,
+      statusCode: status,
+      userId: (req as any).user?.id,
+    });
 
     if (res.headersSent) {
       return next(err);
@@ -198,7 +224,8 @@ app.use((req, res, next) => {
     {
       port,
       host: "0.0.0.0",
-      reusePort: true,
+      // reusePort is not supported on Windows/macOS (throws ENOTSUP); enable only on Linux.
+      ...(process.platform === "linux" ? { reusePort: true } : {}),
     },
     () => {
       log(`serving on port ${port}`);

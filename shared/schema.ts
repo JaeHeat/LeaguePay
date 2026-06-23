@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, serial, timestamp, jsonb, boolean, pgEnum, unique, date } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, serial, timestamp, jsonb, boolean, pgEnum, unique, date, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -8,7 +8,7 @@ import { users } from "./models/auth";
 
 export const leagues = pgTable("leagues", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  sleeperId: varchar("sleeper_id").notNull(),
+  sleeperId: varchar("sleeper_id"), // nullable: manual / non-Sleeper leagues have no Sleeper id
   name: varchar("name").notNull(),
   sport: varchar("sport").notNull().default("nfl"),
   season: varchar("season").notNull(),
@@ -67,7 +67,7 @@ export const leagues = pgTable("leagues", {
 export const members = pgTable("members", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   leagueId: varchar("league_id").notNull().references(() => leagues.id),
-  sleeperId: varchar("sleeper_id").notNull(),
+  sleeperId: varchar("sleeper_id"), // nullable: manually-added members have no Sleeper id
   displayName: varchar("display_name").notNull(),
   avatarUrl: varchar("avatar_url"),
   email: varchar("email"),
@@ -86,7 +86,10 @@ export const members = pgTable("members", {
   escrowAmount: integer("escrow_amount").notNull().default(0),
   paymentNote: text("payment_note"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("members_league_id_idx").on(t.leagueId),
+  index("members_user_id_idx").on(t.userId),
+]);
 
 export const payments = pgTable("payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -101,7 +104,11 @@ export const payments = pgTable("payments", {
   abandonedReminderSent: boolean("abandoned_reminder_sent").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   completedAt: timestamp("completed_at"),
-});
+}, (t) => [
+  index("payments_league_id_idx").on(t.leagueId),
+  index("payments_member_id_idx").on(t.memberId),
+  index("payments_stripe_session_idx").on(t.stripeSessionId),
+]);
 
 export const payouts = pgTable("payouts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -114,7 +121,10 @@ export const payouts = pgTable("payouts", {
   status: varchar("status").notNull().default("pending"),
   createdAt: timestamp("created_at").defaultNow(),
   completedAt: timestamp("completed_at"),
-});
+}, (t) => [
+  index("payouts_league_id_idx").on(t.leagueId),
+  index("payouts_member_id_idx").on(t.memberId),
+]);
 
 export const leagueSeasons = pgTable("league_seasons", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -138,7 +148,10 @@ export const leagueSeasons = pgTable("league_seasons", {
   seasonStartDate: timestamp("season_start_date"),
   seasonEndDate: timestamp("season_end_date"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("league_seasons_league_id_idx").on(t.leagueId),
+  index("league_seasons_status_idx").on(t.status),
+]);
 
 export const seasonPayments = pgTable("season_payments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -150,7 +163,11 @@ export const seasonPayments = pgTable("season_payments", {
   stripeSessionId: varchar("stripe_session_id"),
   paidAt: timestamp("paid_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("season_payments_season_id_idx").on(t.seasonId),
+  index("season_payments_member_id_idx").on(t.memberId),
+  index("season_payments_league_id_idx").on(t.leagueId),
+]);
 
 export const commissionerHistory = pgTable("commissioner_history", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -218,7 +235,9 @@ export const auditLog = pgTable("audit_log", {
   entityId: varchar("entity_id"),
   details: jsonb("details").$type<Record<string, any>>(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("audit_log_league_id_idx").on(t.leagueId),
+]);
 
 export const commissionerReviews = pgTable("commissioner_reviews", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -234,7 +253,9 @@ export const commissionerReviews = pgTable("commissioner_reviews", {
     organization?: number;
   }>(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("commissioner_reviews_commissioner_id_idx").on(t.commissionerId),
+]);
 
 export const weeklyWinners = pgTable("weekly_winners", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -248,7 +269,10 @@ export const weeklyWinners = pgTable("weekly_winners", {
   payoutStatus: varchar("payout_status").notNull().default("pending"),
   paidAt: timestamp("paid_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("weekly_winners_league_id_idx").on(t.leagueId),
+  index("weekly_winners_season_id_idx").on(t.seasonId),
+]);
 
 export const seasonAwards = pgTable("season_awards", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -263,7 +287,10 @@ export const seasonAwards = pgTable("season_awards", {
   payoutStatus: varchar("payout_status").notNull().default("pending"),
   paidAt: timestamp("paid_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("season_awards_league_id_idx").on(t.leagueId),
+  index("season_awards_season_id_idx").on(t.seasonId),
+]);
 
 export const draftPickTrades = pgTable("draft_pick_trades", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -291,7 +318,10 @@ export const draftPickTrades = pgTable("draft_pick_trades", {
   denialReason: text("denial_reason"),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("draft_pick_trades_league_id_idx").on(t.leagueId),
+  index("draft_pick_trades_status_idx").on(t.status),
+]);
 
 export const tradeNotifications = pgTable("trade_notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -321,7 +351,9 @@ export const walletTransactions = pgTable("wallet_transactions", {
   relatedPaymentId: varchar("related_payment_id"),
   relatedWithdrawalId: varchar("related_withdrawal_id"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("wallet_transactions_user_id_created_idx").on(t.userId, t.createdAt),
+]);
 
 export const payoutTypeEnum = pgEnum("payout_type", ["standard", "instant"]);
 export const payoutReasonEnum = pgEnum("payout_reason", ["season_winner", "weekly_prize", "side_bet", "refund", "other", "wallet_withdrawal"]);
@@ -350,7 +382,10 @@ export const withdrawals = pgTable("withdrawals", {
   processedAt: timestamp("processed_at"),
   completedAt: timestamp("completed_at"),
   leagueId: varchar("league_id").references(() => leagues.id),
-});
+}, (t) => [
+  index("withdrawals_user_id_created_idx").on(t.userId, t.createdAt),
+  index("withdrawals_status_idx").on(t.status),
+]);
 
 export const notifications = pgTable("notifications", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -367,106 +402,10 @@ export const notifications = pgTable("notifications", {
   category: varchar("category").notNull().default("general"),
   snoozedUntil: timestamp("snoozed_until"),
   createdAt: timestamp("created_at").defaultNow(),
-});
-
-// Bet types: straight_up, point_spread, over_under, margin, highest_player
-// Status: pending, countered, accepted, funded, declined, expired, locked, settled, cancelled, disputed, refunded
-
-// Weekly Side Bet Challenges
-export const weeklyChallenges = pgTable("weekly_challenges", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  leagueId: varchar("league_id").notNull().references(() => leagues.id),
-  week: integer("week").notNull(),
-  seasonYear: varchar("season_year").notNull(),
-  challengerId: varchar("challenger_id").notNull().references(() => members.id),
-  opponentId: varchar("opponent_id").notNull().references(() => members.id),
-  amountCents: integer("amount_cents").notNull(),
-  
-  betType: varchar("bet_type").notNull().default("straight_up"),
-  handicapPoints: integer("handicap_points").notNull().default(0),
-  handicapFavorId: varchar("handicap_favor_id"),
-  overUnderLine: integer("over_under_line"),
-  overUnderPick: varchar("over_under_pick"),
-  marginRequired: integer("margin_required"),
-  
-  status: varchar("status").notNull().default("pending"),
-  counterAmountCents: integer("counter_amount_cents"),
-  counterHandicapPoints: integer("counter_handicap_points"),
-  counterHandicapFavorId: varchar("counter_handicap_favor_id"),
-  counterBetType: varchar("counter_bet_type"),
-  counterOverUnderLine: integer("counter_over_under_line"),
-  counterOverUnderPick: varchar("counter_over_under_pick"),
-  counterMarginRequired: integer("counter_margin_required"),
-  
-  message: text("message"),
-  responseMessage: text("response_message"),
-  
-  challengerFunded: boolean("challenger_funded").notNull().default(false),
-  opponentFunded: boolean("opponent_funded").notNull().default(false),
-  challengerPaymentId: varchar("challenger_payment_id"),
-  opponentPaymentId: varchar("opponent_payment_id"),
-  
-  winnerId: varchar("winner_id").references(() => members.id),
-  challengerScore: integer("challenger_score"),
-  opponentScore: integer("opponent_score"),
-  adjustedChallengerScore: integer("adjusted_challenger_score"),
-  adjustedOpponentScore: integer("adjusted_opponent_score"),
-  
-  challengerPlayerName: varchar("challenger_player_name"),
-  opponentPlayerName: varchar("opponent_player_name"),
-  
-  payoutAmountCents: integer("payout_amount_cents"),
-  feeAmountCents: integer("fee_amount_cents"),
-  feeRate: integer("fee_rate"),
-  payoutTransferId: varchar("payout_transfer_id"),
-  
-  paymentStatus: varchar("payment_status").notNull().default("pending"),
-  expiresAt: timestamp("expires_at"),
-  locksAt: timestamp("locks_at"),
-  createdAt: timestamp("created_at").defaultNow(),
-  respondedAt: timestamp("responded_at"),
-  acceptedAt: timestamp("accepted_at"),
-  settledAt: timestamp("settled_at"),
-});
-
-// User Betting Preferences (per-user, not per-league)
-export const userBettingPreferences = pgTable("user_betting_preferences", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  enabled: boolean("enabled").notNull().default(true),
-  matchupOnly: boolean("matchup_only").notNull().default(true),
-  autoDeclineOverCents: integer("auto_decline_over_cents"),
-  pushNotifications: boolean("push_notifications").notNull().default(true),
-  emailNotifications: boolean("email_notifications").notNull().default(true),
-  weeklyRecap: boolean("weekly_recap").notNull().default(true),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// User Betting Volume (for tiered fee calculation - rolling 30 days)
-export const userBettingVolume = pgTable("user_betting_volume", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  date: timestamp("date").notNull(),
-  volumeWageredCents: integer("volume_wagered_cents").notNull().default(0),
-});
-
-// User Betting Stats (denormalized for fast queries)
-export const userBettingStats = pgTable("user_betting_stats", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  leagueId: varchar("league_id").references(() => leagues.id),
-  wins: integer("wins").notNull().default(0),
-  losses: integer("losses").notNull().default(0),
-  pushes: integer("pushes").notNull().default(0),
-  profitCents: integer("profit_cents").notNull().default(0),
-  totalWageredCents: integer("total_wagered_cents").notNull().default(0),
-  currentTier: varchar("current_tier").notNull().default("bronze"),
-  rolling30DayVolumeCents: integer("rolling_30_day_volume_cents").notNull().default(0),
-  seasonYear: varchar("season_year"),
-  createdAt: timestamp("created_at").defaultNow(),
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => [
+  index("notifications_user_id_created_idx").on(t.userId, t.createdAt),
+  index("notifications_user_id_is_read_idx").on(t.userId, t.isRead),
+]);
 
 // Pending New Members (reservations for people not yet in Sleeper league)
 export const pendingMembers = pgTable("pending_members", {
@@ -489,7 +428,10 @@ export const pendingMembers = pgTable("pending_members", {
   matchedAt: timestamp("matched_at"),
   createdAt: timestamp("created_at").defaultNow(),
   paidAt: timestamp("paid_at"),
-});
+}, (t) => [
+  index("pending_members_league_id_idx").on(t.leagueId),
+  index("pending_members_stripe_session_idx").on(t.stripeSessionId),
+]);
 
 export const insertLeagueSchema = createInsertSchema(leagues).omit({
   id: true,
@@ -597,30 +539,6 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
   createdAt: true,
 });
 
-export const insertWeeklyChallengeSchema = createInsertSchema(weeklyChallenges).omit({
-  id: true,
-  createdAt: true,
-  respondedAt: true,
-  acceptedAt: true,
-  settledAt: true,
-});
-
-export const insertUserBettingPreferencesSchema = createInsertSchema(userBettingPreferences).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
-export const insertUserBettingVolumeSchema = createInsertSchema(userBettingVolume).omit({
-  id: true,
-});
-
-export const insertUserBettingStatsSchema = createInsertSchema(userBettingStats).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-});
-
 export type League = typeof leagues.$inferSelect;
 export type InsertLeague = z.infer<typeof insertLeagueSchema>;
 
@@ -680,18 +598,6 @@ export type InsertWithdrawal = z.infer<typeof insertWithdrawalSchema>;
 
 export type Notification = typeof notifications.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
-
-export type WeeklyChallenge = typeof weeklyChallenges.$inferSelect;
-export type InsertWeeklyChallenge = z.infer<typeof insertWeeklyChallengeSchema>;
-
-export type UserBettingPreferences = typeof userBettingPreferences.$inferSelect;
-export type InsertUserBettingPreferences = z.infer<typeof insertUserBettingPreferencesSchema>;
-
-export type UserBettingVolume = typeof userBettingVolume.$inferSelect;
-export type InsertUserBettingVolume = z.infer<typeof insertUserBettingVolumeSchema>;
-
-export type UserBettingStats = typeof userBettingStats.$inferSelect;
-export type InsertUserBettingStats = z.infer<typeof insertUserBettingStatsSchema>;
 
 // Championship Pot Split - allows finalists to negotiate custom pot splits
 export const championshipSplits = pgTable("championship_splits", {
@@ -764,11 +670,6 @@ export const insertSplitProposalHistorySchema = createInsertSchema(splitProposal
   createdAt: true,
 });
 
-// Bet types
-export type BetType = "straight_up" | "point_spread" | "over_under" | "margin" | "highest_player";
-export type OverUnderPick = "over" | "under";
-export type SideBetStatus = "pending" | "countered" | "accepted" | "funded" | "declined" | "expired" | "locked" | "settled" | "cancelled" | "disputed" | "refunded";
-export type BettingTier = "bronze" | "silver" | "gold" | "platinum" | "diamond";
 
 // Championship split types
 export type ChampionshipMatchupType = "championship" | "third_place" | "consolation_final";
@@ -795,45 +696,6 @@ export type InsertChampionshipSplit = z.infer<typeof insertChampionshipSplitSche
 export type SplitProposalHistory = typeof splitProposalHistory.$inferSelect;
 export type InsertSplitProposalHistory = z.infer<typeof insertSplitProposalHistorySchema>;
 
-// Tier fee rates
-export const BETTING_TIER_FEES: Record<BettingTier, number> = {
-  bronze: 0.05,     // 5%
-  silver: 0.04,     // 4%
-  gold: 0.03,       // 3%
-  platinum: 0.025,  // 2.5%
-  diamond: 0.02,    // 2%
-};
-
-// Volume thresholds for tiers (in cents)
-export const BETTING_TIER_THRESHOLDS: Record<BettingTier, number> = {
-  bronze: 0,           // $0+
-  silver: 50100,       // $501+
-  gold: 150100,        // $1,501+
-  platinum: 300100,    // $3,001+
-  diamond: 500100,     // $5,001+
-};
-
-// Platform limits
-export const SIDE_BET_LIMITS = {
-  minBetCents: 500,        // $5 minimum
-  maxBetCents: 50000,      // $500 maximum
-  maxOpenBetsPerWeek: 5,
-  challengeExpiryHours: 48,
-};
-
-// Helper to get tier from volume
-export function getTierFromVolume(volumeCents: number): BettingTier {
-  if (volumeCents >= BETTING_TIER_THRESHOLDS.diamond) return "diamond";
-  if (volumeCents >= BETTING_TIER_THRESHOLDS.platinum) return "platinum";
-  if (volumeCents >= BETTING_TIER_THRESHOLDS.gold) return "gold";
-  if (volumeCents >= BETTING_TIER_THRESHOLDS.silver) return "silver";
-  return "bronze";
-}
-
-// Helper to get fee rate from tier
-export function getFeeRateFromTier(tier: BettingTier): number {
-  return BETTING_TIER_FEES[tier];
-}
 
 // ==================== SUPER BOWL SQUARES ====================
 
@@ -887,7 +749,10 @@ export const squaresGrids = pgTable("squares_grids", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
   completedAt: timestamp("completed_at"),
-});
+}, (t) => [
+  index("squares_grids_creator_id_idx").on(t.creatorId),
+  index("squares_grids_status_idx").on(t.status),
+]);
 
 export const squares = pgTable("squares", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -904,9 +769,12 @@ export const squares = pgTable("squares", {
   
   homeNumber: integer("home_number"),
   awayNumber: integer("away_number"),
-  
+
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("squares_grid_id_idx").on(t.gridId),
+  index("squares_user_id_idx").on(t.userId),
+]);
 
 export const squaresPayouts = pgTable("squares_payouts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -926,10 +794,13 @@ export const squaresPayouts = pgTable("squares_payouts", {
   amount: integer("amount").notNull(),
   status: varchar("status").notNull().default("pending"),
   stripePayoutId: varchar("stripe_payout_id"),
-  
+
   paidAt: timestamp("paid_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("squares_payouts_grid_id_idx").on(t.gridId),
+  index("squares_payouts_user_id_idx").on(t.userId),
+]);
 
 export const insertSquaresGridSchema = createInsertSchema(squaresGrids).omit({
   id: true,
@@ -1228,7 +1099,9 @@ export const lotteryEvents = pgTable("lottery_events", {
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("lottery_events_created_by_idx").on(t.createdByUserId),
+]);
 
 // Teams participating in a lottery event
 export const lotteryEventTeams = pgTable("lottery_event_teams", {
@@ -1378,7 +1251,11 @@ export const marketplaceListings = pgTable("marketplace_listings", {
   filledAt: timestamp("filled_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => [
+  index("marketplace_listings_status_idx").on(t.status),
+  index("marketplace_listings_league_id_idx").on(t.leagueId),
+  index("marketplace_listings_seller_id_idx").on(t.sellerId),
+]);
 
 // Listing Claims table
 export const listingClaims = pgTable("listing_claims", {
@@ -1425,10 +1302,14 @@ export const listingClaims = pgTable("listing_claims", {
   // Invite tracking
   inviteSentAt: timestamp("invite_sent_at"),
   inviteAcceptedAt: timestamp("invite_accepted_at"),
-  
+
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => [
+  index("listing_claims_listing_id_idx").on(t.listingId),
+  index("listing_claims_user_id_idx").on(t.userId),
+  index("listing_claims_status_idx").on(t.status),
+]);
 
 // Reddit Posts tracking table
 export const redditPosts = pgTable("reddit_posts", {
@@ -1483,7 +1364,10 @@ export const savedListings = pgTable("saved_listings", {
   userId: varchar("user_id").notNull().references(() => users.id),
   listingId: varchar("listing_id").notNull().references(() => marketplaceListings.id),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("saved_listings_user_id_idx").on(t.userId),
+  index("saved_listings_listing_id_idx").on(t.listingId),
+]);
 
 export const insertSavedListingSchema = createInsertSchema(savedListings).omit({
   id: true,
@@ -1497,30 +1381,8 @@ export type InsertSavedListing = z.infer<typeof insertSavedListingSchema>;
 // Dynasty Valuation & Trade Calculator Tables
 // ============================================
 
-// Player dynasty values (from KTC/FantasyCalc or custom model)
-export const playerValues = pgTable("player_values", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  sleeperId: varchar("sleeper_id").notNull().unique(),
-  fullName: varchar("full_name").notNull(),
-  position: varchar("position").notNull(), // QB, RB, WR, TE
-  team: varchar("team"), // NFL team abbreviation
-  age: integer("age"),
-  value: integer("value").notNull(), // Dynasty value in arbitrary units (higher = more valuable)
-  valueSf: integer("value_sf"), // Superflex value (QBs worth more)
-  tier: varchar("tier"), // Elite, Star, Starter, Bench, etc.
-  source: varchar("source").notNull().default("custom"), // ktc, fantasycalc, custom
-  updatedAt: timestamp("updated_at").defaultNow(),
-});
-
-// Standard pick values
-export const pickValues = pgTable("pick_values", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  year: integer("year").notNull(), // 2025, 2026, 2027
-  round: integer("round").notNull(), // 1, 2, 3, 4
-  tier: varchar("tier").notNull(), // early, mid, late, unknown
-  value: integer("value").notNull(), // Dynasty value
-  valueSf: integer("value_sf"), // Superflex value
-});
+// NOTE: player_values / pick_values tables were removed — they were never read or written
+// (the dynasty tools source values from shared/dynasty-values.ts). Dead schema dropped.
 
 // Team archetype enum
 export type TeamArchetype = "contender" | "rising" | "retooling" | "rebuilding" | "tanking";
@@ -1618,15 +1480,6 @@ export const tradeResults = pgTable("trade_results", {
 });
 
 // Insert schemas
-export const insertPlayerValueSchema = createInsertSchema(playerValues).omit({
-  id: true,
-  updatedAt: true,
-});
-
-export const insertPickValueSchema = createInsertSchema(pickValues).omit({
-  id: true,
-});
-
 export const insertValuationResultSchema = createInsertSchema(valuationResults).omit({
   id: true,
   createdAt: true,
@@ -1638,10 +1491,6 @@ export const insertTradeResultSchema = createInsertSchema(tradeResults).omit({
 });
 
 // Types
-export type PlayerValue = typeof playerValues.$inferSelect;
-export type InsertPlayerValue = z.infer<typeof insertPlayerValueSchema>;
-export type PickValue = typeof pickValues.$inferSelect;
-export type InsertPickValue = z.infer<typeof insertPickValueSchema>;
 export type ValuationResult = typeof valuationResults.$inferSelect;
 export type InsertValuationResult = z.infer<typeof insertValuationResultSchema>;
 export type TradeResult = typeof tradeResults.$inferSelect;
@@ -1684,7 +1533,10 @@ export const supportTickets = pgTable("support_tickets", {
   resolvedAt: timestamp("resolved_at"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (t) => [
+  index("support_tickets_user_id_idx").on(t.userId),
+  index("support_tickets_status_idx").on(t.status),
+]);
 
 export const ticketMessages = pgTable("ticket_messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -1755,7 +1607,9 @@ export const fantasyProfiles = pgTable("fantasy_profiles", {
   displayName: varchar("display_name").notNull(),
   shareToken: varchar("share_token").notNull().unique(),    // short code for public sharing
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("fantasy_profiles_user_id_idx").on(t.userId),
+]);
 
 export const insertFantasyProfileSchema = createInsertSchema(fantasyProfiles).omit({
   id: true,
@@ -1774,7 +1628,9 @@ export const fantasyEntries = pgTable("fantasy_entries", {
   winnings: integer("winnings").notNull().default(0),         // cents
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("fantasy_entries_profile_id_idx").on(t.profileId),
+]);
 
 export const insertFantasyEntrySchema = createInsertSchema(fantasyEntries).omit({
   id: true,
@@ -1798,7 +1654,9 @@ export const dynastyInvestments = pgTable("dynasty_investments", {
   status: varchar("status").notNull().default("active"),               // "active" | "sold"
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (t) => [
+  index("dynasty_investments_profile_id_idx").on(t.profileId),
+]);
 
 export const insertDynastyInvestmentSchema = createInsertSchema(dynastyInvestments).omit({
   id: true,
@@ -1806,3 +1664,47 @@ export const insertDynastyInvestmentSchema = createInsertSchema(dynastyInvestmen
 });
 export type DynastyInvestment = typeof dynastyInvestments.$inferSelect;
 export type InsertDynastyInvestment = z.infer<typeof insertDynastyInvestmentSchema>;
+
+// ── Stripe webhook idempotency ──────────────────────────────────────────────
+// One row per processed Stripe event id. The unique constraint lets the webhook
+// handler atomically "claim" an event and no-op on replays/duplicate deliveries,
+// preventing double-credits (e.g. a wallet deposit credited twice).
+export const processedWebhookEvents = pgTable("processed_webhook_events", {
+  eventId: varchar("event_id").primaryKey(),
+  type: varchar("type"),
+  processedAt: timestamp("processed_at").defaultNow(),
+});
+export type ProcessedWebhookEvent = typeof processedWebhookEvents.$inferSelect;
+
+// ── Chargebacks / disputes ──────────────────────────────────────────────────
+// One row per Stripe dispute. Drives admin visibility, the member-protection withdrawal
+// freeze (a user with an open dispute can't cash out the contested funds), and the audit trail.
+export const DISPUTE_STATUSES = [
+  "warning_needs_response", "warning_under_review", "warning_closed",
+  "needs_response", "under_review", "charge_refunded", "won", "lost",
+] as const;
+export type DisputeStatus = typeof DISPUTE_STATUSES[number];
+
+export const disputes = pgTable("disputes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stripeDisputeId: varchar("stripe_dispute_id").notNull().unique(),
+  stripeChargeId: varchar("stripe_charge_id"),
+  paymentIntentId: varchar("payment_intent_id"),
+  userId: varchar("user_id").references(() => users.id),
+  leagueId: varchar("league_id").references(() => leagues.id),
+  paymentId: varchar("payment_id"),
+  amount: integer("amount").notNull(),
+  currency: varchar("currency").notNull().default("usd"),
+  reason: varchar("reason"),
+  status: varchar("status").notNull().$type<DisputeStatus>(),
+  evidenceDueBy: timestamp("evidence_due_by"),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (t) => [
+  index("disputes_user_id_idx").on(t.userId),
+  index("disputes_status_idx").on(t.status),
+]);
+export const insertDisputeSchema = createInsertSchema(disputes).omit({ id: true, createdAt: true, updatedAt: true });
+export type Dispute = typeof disputes.$inferSelect;
+export type InsertDispute = z.infer<typeof insertDisputeSchema>;

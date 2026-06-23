@@ -181,12 +181,12 @@ export default function LeaderboardPage() {
                     <h3 className="font-semibold text-lg">See Where You Rank</h3>
                     <p className="text-muted-foreground text-sm mt-1">Sign in to view the full leaderboard and see how you stack up against other leagues.</p>
                   </div>
-                  <a href="/auth?mode=register&returnUrl=%2Fleaderboard">
-                    <Button className="w-full" data-testid="button-leaderboard-signin">Sign In to View Rankings</Button>
-                  </a>
-                  <a href="/auth?returnUrl=%2Fleaderboard" className="block text-xs text-muted-foreground hover:text-foreground transition-colors">
+                  <Button className="w-full" data-testid="button-leaderboard-signin" asChild>
+                    <Link href="/auth?mode=register&returnUrl=%2Fleaderboard">Sign In to View Rankings</Link>
+                  </Button>
+                  <Link href="/auth?returnUrl=%2Fleaderboard" className="block text-xs text-muted-foreground hover:text-foreground transition-colors">
                     Already have an account? Sign in
-                  </a>
+                  </Link>
                 </CardContent>
               </Card>
             </div>
@@ -284,11 +284,9 @@ export default function LeaderboardPage() {
       <div className="max-w-4xl mx-auto p-6 space-y-6">
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
-            <Link href="/dashboard">
-              <Button variant="ghost" size="icon" data-testid="button-back">
+            <Button variant="ghost" size="icon" data-testid="button-back" asChild><Link href="/dashboard">
                 <ArrowLeft className="w-4 h-4" />
-              </Button>
-            </Link>
+            </Link></Button>
             <div>
               <h1 className="text-2xl font-bold flex items-center gap-2" data-testid="text-page-title">
                 <Globe className="w-6 h-6 text-blue-500" />

@@ -1,4 +1,4 @@
-import { Home, Trophy, Globe, Grid3X3, Search, BarChart3, Wallet, Dices, TrendingUp, Calculator, Crown, HelpCircle, Shuffle, User, LifeBuoy, Shield } from "lucide-react";
+import { Home, Trophy, Globe, Grid3X3, Search, Wallet, HelpCircle, User, LifeBuoy, Shield } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -25,12 +25,6 @@ const mainItems = [
 const featuresItems = [
   { title: "Marketplace", url: "/marketplace", icon: Search },
   { title: "Super Bowl Squares", url: "/squares", icon: Grid3X3 },
-  { title: "Draft Randomizer", url: "/randomizer", icon: Shuffle },
-  { title: "Dynasty Valuation", url: "/valuation", icon: TrendingUp },
-  { title: "Trade Calculator", url: "/trade-calculator", icon: Calculator },
-  { title: "Power Rankings", url: "/power-rankings", icon: Crown },
-  { title: "Playoff Odds", url: "/playoff-odds", icon: BarChart3 },
-  { title: "Draft Lottery", url: "/draft-lottery", icon: Dices },
 ];
 
 const adminItems = [

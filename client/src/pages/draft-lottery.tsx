@@ -162,11 +162,9 @@ export default function DraftLotteryPage() {
     return (
       <div className="container max-w-2xl py-12 space-y-6">
         <div className="flex items-center gap-4">
-          <Link href="/">
-            <Button variant="ghost" size="icon" data-testid="button-back-home">
+          <Button variant="ghost" size="icon" data-testid="button-back-home" asChild><Link href="/">
               <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
+          </Link></Button>
           <div>
             <h1 className="text-2xl font-bold" data-testid="text-page-title">Draft Lottery</h1>
             <p className="text-muted-foreground">Run a fair and transparent draft order lottery</p>
@@ -184,12 +182,12 @@ export default function DraftLotteryPage() {
               </p>
             </div>
             <div className="flex gap-2 justify-center flex-wrap pt-2">
-              <Link href="/auth?mode=register">
-                <Button data-testid="button-create-account">Create Free Account</Button>
-              </Link>
-              <Link href="/auth">
-                <Button variant="outline" data-testid="button-sign-in">Sign In</Button>
-              </Link>
+              <Button data-testid="button-create-account" asChild><Link href="/auth?mode=register">
+                Create Free Account
+              </Link></Button>
+              <Button variant="outline" data-testid="button-sign-in" asChild><Link href="/auth">
+                Sign In
+              </Link></Button>
             </div>
           </CardContent>
         </Card>
@@ -201,11 +199,9 @@ export default function DraftLotteryPage() {
     return (
       <div className="container max-w-2xl py-12 space-y-6">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard">
-            <Button variant="ghost" size="icon" data-testid="button-back">
+          <Button variant="ghost" size="icon" data-testid="button-back" asChild><Link href="/dashboard">
               <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
+          </Link></Button>
           <div>
             <h1 className="text-2xl font-bold" data-testid="text-page-title">Draft Lottery</h1>
             <p className="text-muted-foreground">Select a league to run the lottery</p>
@@ -228,9 +224,9 @@ export default function DraftLotteryPage() {
               <div className="text-center py-8 text-muted-foreground">
                 <Users className="w-10 h-10 mx-auto mb-2 opacity-40" />
                 <p>No leagues found. Create or join a league first.</p>
-                <Link href="/create-league">
-                  <Button className="mt-4" data-testid="button-create-league">Create a League</Button>
-                </Link>
+                <Button className="mt-4" data-testid="button-create-league" asChild><Link href="/create-league">
+                  Create a League
+                </Link></Button>
               </div>
             ) : (
               myLeagues.map((league: any) => (
@@ -370,11 +366,9 @@ function DraftLotterySetup({ leagueId }: { leagueId?: string }) {
   return (
     <div className="container max-w-4xl py-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Link href={`/leagues/${leagueId}`}>
-          <Button variant="ghost" size="icon" data-testid="button-back">
+        <Button variant="ghost" size="icon" data-testid="button-back" asChild><Link href={`/leagues/${leagueId}`}>
             <ArrowLeft className="h-4 w-4" />
-          </Button>
-        </Link>
+        </Link></Button>
         <div>
           <h1 className="text-2xl font-bold" data-testid="text-page-title">Draft Lottery</h1>
           <p className="text-muted-foreground">{league?.name} - {currentSeason} Season</p>
@@ -1358,9 +1352,9 @@ function SharedResultsView({ shareCode, data, isLoading }: { shareCode: string; 
             <p className="text-muted-foreground mb-6">
               This shared results link is invalid or has expired.
             </p>
-            <Link href="/">
-              <Button data-testid="button-go-home">Go Home</Button>
-            </Link>
+            <Button data-testid="button-go-home" asChild><Link href="/">
+              Go Home
+            </Link></Button>
           </CardContent>
         </Card>
       </div>

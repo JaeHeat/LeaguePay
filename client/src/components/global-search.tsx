@@ -8,20 +8,9 @@ import {
   Search,
   Trophy,
   ShoppingBag,
-  TrendingUp,
-  ArrowRightLeft,
-  BarChart3,
-  Calculator,
-  Briefcase,
 } from "lucide-react";
 
-const TOOLS = [
-  { title: "Dynasty Valuation", href: "/dynasty-valuation", icon: TrendingUp },
-  { title: "Trade Calculator", href: "/trade-calculator", icon: ArrowRightLeft },
-  { title: "Power Rankings", href: "/power-rankings", icon: BarChart3 },
-  { title: "Playoff Probabilities", href: "/playoff-probabilities", icon: Calculator },
-  { title: "Dynasty Portfolio", href: "/dynasty-portfolio", icon: Briefcase },
-];
+const TOOLS: { title: string; href: string; icon: React.ComponentType<{ className?: string }> }[] = [];
 
 interface GlobalSearchProps {
   open: boolean;

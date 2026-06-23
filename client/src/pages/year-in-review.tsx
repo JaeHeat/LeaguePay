@@ -17,7 +17,7 @@ import {
   Trophy, TrendingUp, TrendingDown, Plus, Download, Share2, Trash2,
   Pencil, DollarSign, Stars, Users, ChevronRight, ExternalLink, Copy,
   BarChart3, Star, Crown, Flame, AlertCircle, Check, Home,
-  Building2, Wallet, ArrowUpRight, ArrowDownRight, Banknote,
+  Building2, Wallet, ArrowUpRight, ArrowDownRight, Banknote, ShieldCheck,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Link } from "wouter";
@@ -535,8 +535,8 @@ function YearCard({
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs text-muted-foreground">{e.platform}</p>
                       {e.source === "leaguepay" && (
-                        <span className="text-[10px] font-medium text-primary border border-primary/30 bg-primary/5 rounded-full px-1.5 py-0.5 leading-none" data-testid={`badge-synced-${e.id}`}>
-                          auto-synced
+                        <span className="text-[10px] font-medium text-primary border border-primary/30 bg-primary/5 rounded-full px-1.5 py-0.5 leading-none inline-flex items-center gap-0.5" data-testid={`badge-synced-${e.id}`} title="Backed by real LeaguePay payment records">
+                          <ShieldCheck className="w-2.5 h-2.5" /> Verified
                         </span>
                       )}
                     </div>
@@ -653,7 +653,7 @@ function SharedView({ token }: { token: string }) {
       <AlertCircle className="w-12 h-12 text-muted-foreground" />
       <h2 className="text-xl font-semibold">Profile not found</h2>
       <p className="text-muted-foreground text-sm">This share link may be invalid or expired.</p>
-      <Link href="/year-in-review"><Button>Create yours</Button></Link>
+      <Button asChild><Link href="/year-in-review">Create yours</Link></Button>
     </div>
   );
 
@@ -669,12 +669,10 @@ function SharedView({ token }: { token: string }) {
       <div className="bg-primary/10 border-b border-primary/20 text-primary text-sm py-2.5 px-4" data-testid="banner-share-view">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3 flex-wrap">
           <span className="font-medium">You're viewing <span className="font-bold">{profile.displayName}</span>'s fantasy recap</span>
-          <Link href="/year-in-review">
-            <Button size="sm" variant="outline" className="border-primary/40 text-primary hover:bg-primary/10 h-7 px-3 text-xs gap-1.5" data-testid="button-track-your-own">
+          <Button size="sm" variant="outline" className="border-primary/40 text-primary hover:bg-primary/10 h-7 px-3 text-xs gap-1.5" data-testid="button-track-your-own" asChild><Link href="/year-in-review">
               <TrendingUp className="w-3 h-3" />
               Track your own
-            </Button>
-          </Link>
+          </Link></Button>
         </div>
       </div>
 
@@ -716,6 +714,32 @@ function SharedView({ token }: { token: string }) {
           ))}
         </div>
 
+        {(() => {
+          // Verified Ledger — totals backed by real LeaguePay payment records (source "leaguepay"),
+          // not self-reported. This is the trust signal that makes the profit tracker a credible
+          // financial record rather than a brag sheet.
+          const verified = entries.filter((e) => e.source === "leaguepay");
+          if (verified.length === 0) return null;
+          const vWon = verified.reduce((s, e) => s + e.winnings, 0);
+          const vDues = verified.reduce((s, e) => s + e.duesPaid, 0);
+          return (
+            <Card className="border-primary/30 bg-primary/5" data-testid="card-verified-ledger">
+              <CardContent className="py-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <ShieldCheck className="w-4 h-4 text-primary" />
+                  <span className="font-semibold text-sm">Verified Ledger</span>
+                  <span className="text-xs text-muted-foreground">· {verified.length} league{verified.length !== 1 ? "s" : ""} settled on LeaguePay</span>
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div><p className="text-lg font-bold text-green-500">${fmt(vWon)}</p><p className="text-xs text-muted-foreground">Verified winnings</p></div>
+                  <div className="border-x border-border"><p className="text-lg font-bold text-red-500">${fmt(vDues)}</p><p className="text-xs text-muted-foreground">Verified dues</p></div>
+                  <div><p className={`text-lg font-bold ${vWon - vDues >= 0 ? "text-green-500" : "text-red-500"}`}>{vWon - vDues >= 0 ? "+" : ""}${fmt(vWon - vDues)}</p><p className="text-xs text-muted-foreground">Verified net</p></div>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })()}
+
         {years.map((y) => {
           const { ys, totalDues, totalWins, net, leagues } = yearSummary(entries, y);
           const isProfit = net >= 0;
@@ -754,10 +778,15 @@ function SharedView({ token }: { token: string }) {
         })}
 
         <Card className="border-primary/20 bg-primary/5">
-          <CardContent className="py-5 text-center space-y-3">
-            <p className="font-semibold">Track your own fantasy finances</p>
-            <p className="text-sm text-muted-foreground">Free tool — no account required</p>
-            <Link href="/year-in-review"><Button className="gap-2">Get Started Free <ChevronRight className="w-4 h-4" /></Button></Link>
+          <CardContent className="py-6 text-center space-y-3">
+            <p className="text-lg font-bold">Is your league up or down?</p>
+            <p className="text-sm text-muted-foreground">
+              Track your own fantasy P&amp;L free — no account needed. Run dues + payouts through LeaguePay and your ledger becomes <span className="text-primary font-medium">verified</span> automatically.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2 justify-center pt-1">
+              <Button className="gap-2" asChild><Link href="/year-in-review">Track My Finances Free <ChevronRight className="w-4 h-4" /></Link></Button>
+              <Button variant="outline" className="gap-2" asChild><Link href="/auth?mode=register">Collect League Dues <ArrowUpRight className="w-4 h-4" /></Link></Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1535,12 +1564,10 @@ export default function YearInReview() {
                     <p className="font-semibold">Want automatic tracking?</p>
                     <p className="text-sm text-muted-foreground mt-0.5">Create a free LeaguePay account to sync your Sleeper leagues, collect dues, and auto-track winnings — no manual entry needed.</p>
                   </div>
-                  <Link href="/auth">
-                    <Button className="gap-2 flex-shrink-0" data-testid="button-create-account">
+                  <Button className="gap-2 flex-shrink-0" data-testid="button-create-account" asChild><Link href="/auth">
                       Get Started Free
                       <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </Link>
+                  </Link></Button>
                 </CardContent>
               </Card>
             )}

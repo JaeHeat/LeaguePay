@@ -1,0 +1,33 @@
+name: CI
+
+# Build-verification safety net. Railway deploys via its own GitHub integration (push to main ->
+# auto-deploy); this workflow just proves the build is green on every push/PR so a broken commit is
+# caught before/independently of the deploy.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build (client + server)
+        run: npm run build
+
+      # Type-check is informational: the repo ships transpile-only via esbuild and has a known
+      # baseline of pre-existing tsc errors, so this step must not fail the build.
+      - name: Type-check (non-blocking)
+        run: npx tsc --noEmit || true

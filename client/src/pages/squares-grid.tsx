@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useParams, useLocation } from "wouter";
+import { useParams, useLocation, Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -795,12 +795,12 @@ export default function SquaresGridPage() {
             <div className="mt-4">
               {!user ? (
                 <div className="flex items-center gap-4">
-                  <a href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
-                    <Button data-testid="button-sign-in-to-buy">
+                  <Button data-testid="button-sign-in-to-buy" asChild>
+                    <Link href={`/auth?returnUrl=${encodeURIComponent(window.location.pathname + window.location.search)}`}>
                       <LogIn className="w-4 h-4 mr-2" />
                       Sign In to Buy Squares
-                    </Button>
-                  </a>
+                    </Link>
+                  </Button>
                 </div>
               ) : grid.assignmentType === "player_pick" ? (
                 <div className="flex items-center gap-4">
